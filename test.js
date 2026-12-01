@@ -1,0 +1,268 @@
+/* Smoke tests for app.js without a browser: a minimal DOM shim implementing
+   exactly the APIs the app uses, then full drives of every runner. */
+"use strict";
+const fs = require("fs");
+const vm = require("vm");
+
+let failures = 0;
+function ok(cond, msg) {
+  if (cond) { console.log("  ok  " + msg); }
+  else { failures++; console.log("FAIL  " + msg); }
+}
+
+// ---- DOM shim --------------------------------------------------------------
+
+const liveEls = new Set();
+
+class El {
+  constructor(id, attrs) {
+    this.id = id || "";
+    this._html = "";
+    this.textContent = "";
+    this.dataset = Object.assign({}, attrs || {});
+    this.disabled = false;
+    this._classes = new Set();
+    this._listeners = {};
+    this._children = null; // parsed from innerHTML, lazily
+    this.classList = {
+      add: (c) => this._classes.add(c),
+      contains: (c) => this._classes.has(c),
+    };
+    liveEls.add(this);
+  }
+  get innerHTML() { return this._html; }
+  set innerHTML(v) {
+    // children built from the old html are gone
+    if (this._children) { this._children.forEach((c) => liveEls.delete(c)); }
+    this._children = null;
+    this._html = v;
+  }
+  _parse() {
+    if (this._children) return this._children;
+    this._children = [];
+    // buttons and anything carrying an id, non-nested parse is enough here
+    const re = /<(button|div|a|span)\b([^>]*)>/g;
+    let m;
+    while ((m = re.exec(this._html))) {
+      const attrs = m[2];
+      const idm = attrs.match(/id="([^"]+)"/);
+      const clsm = attrs.match(/class="([^"]+)"/);
+      const el = new El(idm ? idm[1] : "");
+      if (clsm) clsm[1].split(/\s+/).forEach((c) => el._classes.add(c));
+      const dre = /data-([a-z]+)="([^"]*)"/g;
+      let dm;
+      while ((dm = dre.exec(attrs))) el.dataset[dm[1]] = dm[2];
+      this._children.push(el);
+    }
+    return this._children;
+  }
+  querySelectorAll(sel) {
+    const cls = sel.replace(/^\./, "");
+    return this._parse().filter((c) => c._classes.has(cls));
+  }
+  addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); }
+  click() { (this._listeners.click || []).forEach((fn) => fn({ preventDefault() {} })); }
+  focus() {}
+}
+
+const roots = {
+  app: new El("app"),
+  headnote: new El("headnote"),
+  resetAll: new El("resetAll"),
+};
+
+const documentShim = {
+  getElementById(id) {
+    if (roots[id]) return roots[id];
+    for (const el of Array.from(liveEls)) {
+      for (const c of el._parse ? el._parse() : []) if (c.id === id) return c;
+    }
+    return null;
+  },
+};
+
+const store = {};
+const localStorageShim = {
+  getItem: (k) => (k in store ? store[k] : null),
+  setItem: (k, v) => { store[k] = String(v); },
+  removeItem: (k) => { delete store[k]; },
+};
+
+const windowShim = { scrollTo() {}, addEventListener(type, fn) { windowShim["_" + type] = fn; } };
+const locationShim = { hash: "" };
+
+const sandbox = {
+  window: windowShim,
+  document: documentShim,
+  localStorage: localStorageShim,
+  location: locationShim,
+  confirm: () => true,
+  fetch: () => Promise.resolve({ ok: false }),
+  Promise,
+  console,
+};
+vm.createContext(sandbox);
+vm.runInContext(fs.readFileSync(__dirname + "/data.js", "utf8"), sandbox);
+const DATA = sandbox.window.EMTQ;
+vm.runInContext(fs.readFileSync(__dirname + "/app.js", "utf8"), sandbox);
+
+function go(hash) { locationShim.hash = hash; windowShim._hashchange(); }
+function opts() { return roots.app.querySelectorAll("opt"); }
+function clickOpt(right) {
+  const q = opts();
+  const target = q.find((b) => (right ? b.dataset.oi === String(keyOf()) :
+                                        b.dataset.oi !== String(keyOf())));
+  target.click();
+  return target;
+}
+function stemOf() {
+  // the stem on screen identifies the question
+  const sm = roots.app.innerHTML.match(/<div class="stem">([\s\S]*?)<\/div>/);
+  return sm[1].replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+}
+function keyOf() {
+  return DATA.questions.find((x) => x.stem === stemOf()).a;
+}
+function next() { documentShim.getElementById("next").click(); }
+
+// ---- data invariants -------------------------------------------------------
+
+console.log("data invariants");
+ok(DATA.questions.length > 2000, DATA.questions.length + " questions in payload");
+ok(DATA.questions.every((q) => q.opts.length === 4), "every question has 4 options");
+ok(DATA.questions.every((q) => q.a >= 0 && q.a < 4), "every key is an option index");
+ok(new Set(DATA.questions.map((q) => q.id)).size === DATA.questions.length, "ids unique");
+const chIds = new Set(DATA.chapters.map((c) => c.id));
+ok(DATA.questions.every((q) => chIds.has(q.ch)), "every question's chapter is listed");
+ok(DATA.presets.every((p) => p.chapters.every((c) => /^ch\d\d$/.test(c))), "preset scopes well-formed");
+const banned = /canvas|quizlet|evan|feiereisel|re-keyed|north seattle/i;
+ok(!banned.test(JSON.stringify(DATA)), "no provenance strings in payload");
+
+// ---- home ------------------------------------------------------------------
+
+console.log("home view");
+go("#/");
+ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
+ok(roots.app.innerHTML.includes("Medical review quiz"), "home shows the medical preset");
+ok(roots.headnote.textContent.includes("questions"), "headnote shows the pool size");
+ok(roots.app.innerHTML.includes("Where these questions come from"), "home has the About block");
+ok(roots.app.innerHTML.includes("96.4%"), "About states the blind-check match rate");
+ok(!/canvas|quizlet|north seattle/i.test(roots.app.innerHTML), "About stays provenance-clean");
+
+// ---- chapter sets ----------------------------------------------------------
+
+console.log("chapter set flow");
+go("#/s/ch16");
+ok(roots.app.innerHTML.includes("Sets of 20"), "chapter view lists sets");
+ok(roots.app.innerHTML.includes("Mock"), "chapter view offers a mock");
+
+go("#/s/ch16/set/1");
+ok(opts().length === 4, "set runner shows 4 options");
+// answer all: the first two questions stay wrong on every showing, rest right
+const wrongStems = [];
+let taps = 0, sawAgain = false, grew = false;
+while (opts().length) {
+  const stem = stemOf();
+  if (wrongStems.length < 2 && wrongStems.indexOf(stem) < 0) wrongStems.push(stem);
+  if (roots.app.innerHTML.indexOf(">again<") >= 0) sawAgain = true;
+  clickOpt(wrongStems.indexOf(stem) < 0);
+  if (taps === 0) {
+    const after = documentShim.getElementById("after");
+    ok(after && after.innerHTML.includes("verdict"), "feedback appears after answering");
+  }
+  next();
+  if (roots.app.innerHTML.indexOf("/ 21<") >= 0) grew = true;
+  taps++;
+  if (taps > 60) break;
+}
+ok(taps === 28, "relearn: 20 + two misses x 4 repeats = 28 showings (" + taps + ")");
+ok(grew, "run grows when a question is missed");
+ok(sawAgain, "requeued showings carry the again tag");
+ok(roots.app.innerHTML.includes("18 / 20"), "set summary scores first attempts 18/20");
+const recs = JSON.parse(store["emtq-v1"]);
+ok(Object.keys(recs).length === 20, "20 records persisted to localStorage");
+ok(Object.values(recs).filter((r) => r.last === "w").length === 2, "2 misses recorded");
+
+// ---- misses review ---------------------------------------------------------
+
+console.log("misses review");
+go("#/s/ch16");
+ok(roots.app.innerHTML.includes("Review 2 missed"), "scope view counts the 2 misses");
+go("#/s/ch16/misses");
+ok(opts().length === 4, "misses runner starts");
+clickOpt(true); next();
+clickOpt(true); next();
+ok(roots.app.innerHTML.includes("2 / 2"), "misses cleared 2/2");
+go("#/s/ch16");
+ok(!roots.app.innerHTML.includes("Review"), "review pile empties once answered right");
+
+// ---- mock ------------------------------------------------------------------
+
+console.log("mock flow");
+go("#/s/medical/mock");
+let n = 0;
+while (opts().length) { clickOpt(n % 2 === 0); n++; if (n > 30) break; }
+ok(n === 20, "mock served exactly 20 blind questions (" + n + ")");
+ok(roots.app.innerHTML.includes("10 / 20"), "mock scored 10/20");
+ok(roots.app.innerHTML.includes("Missed"), "mock lists the misses");
+ok(roots.app.innerHTML.includes("You chose"), "miss review shows the chosen option");
+const mocks = JSON.parse(store["emtq-mocks-v1"]);
+ok(mocks.medical && mocks.medical.score === 10, "mock score persisted");
+go("#/s/medical");
+ok(roots.app.innerHTML.includes("last 10/20"), "scope view shows last mock score");
+
+// ---- round -----------------------------------------------------------------
+
+console.log("round flow");
+go("#/s/final/round");
+let r = 0;
+while (opts().length) { clickOpt(true); next(); r++; if (r > 30) break; }
+ok(r === 20, "round served exactly 20 (" + r + ")");
+ok(documentShim.getElementById("again") !== null, "round offers another round");
+
+// ---- why button (pre-generated explanations) -------------------------------
+
+console.log("why button");
+function injectExp(ch) {
+  const map = {};
+  DATA.questions.filter((q) => q.ch === ch)
+    .forEach((q) => { map[q.id] = "Test explanation for " + q.id; });
+  sandbox.window._emtq.exp[ch] = map;
+}
+injectExp("ch16");
+go("#/s/ch16/set/1");
+clickOpt(true);
+const whyBtn = documentShim.getElementById("why");
+ok(whyBtn !== null, "Why button appears after answering");
+whyBtn.click();
+const slot = documentShim.getElementById("expslot");
+ok(slot && slot.innerHTML.includes("Test explanation"), "Why reveals the explanation");
+ok(slot.innerHTML.includes("book wins"), "explanation carries the AI disclaimer");
+ok(whyBtn.disabled, "one reveal only, the button disables");
+next();
+clickOpt(false);
+const afterMiss = documentShim.getElementById("after");
+ok(afterMiss && afterMiss.innerHTML.includes("Test explanation"),
+   "a miss shows its explanation automatically");
+ok(documentShim.getElementById("why") === null, "no Why button on a miss");
+go("#/s/ch01/set/1");
+clickOpt(true);
+ok(documentShim.getElementById("why") === null,
+   "no Why button where no explanation exists");
+
+console.log("mock summary explanations");
+injectExp("ch34");
+go("#/s/ch34/mock");
+let s = 0;
+while (opts().length) { clickOpt(false); s++; if (s > 30) break; }
+ok(s === 20, "ch34 mock served 20 (" + s + ")");
+ok(roots.app.innerHTML.includes("m exp"), "mock misses carry explanations");
+ok(roots.app.innerHTML.includes("Test explanation"), "explanation text renders in summary");
+
+// ---- reset -----------------------------------------------------------------
+
+console.log("reset");
+roots.resetAll.click();
+ok(!store["emtq-v1"] && !store["emtq-mocks-v1"], "reset clears both stores");
+
+process.exit(failures ? 1 : 0);
