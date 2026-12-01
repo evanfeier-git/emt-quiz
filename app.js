@@ -5,7 +5,10 @@
   var SET_SIZE = 20;
   var REC_KEY = "emtq-v1";       // {qid: {r, w, last}}
   var MOCK_KEY = "emtq-mocks-v1"; // {scopeId: {score, total, when}}
+  var RUN_KEY = "emtq-run-v1";    // the one in-flight run, so a refresh resumes it
 
+  var qById = {};
+  DATA.questions.forEach(function (q) { qById[q.id] = q; });
   var chById = {};
   DATA.chapters.forEach(function (c) { chById[c.id] = c; });
 
@@ -30,6 +33,44 @@
         .then(function (j) { expCache[ch] = j || false; return expCache[ch]; });
     }
     return expWait[ch];
+  }
+
+  // ---- in-flight run persistence: a refresh or killed tab resumes mid-run ----
+
+  function saveRun(run) {
+    save(RUN_KEY, {
+      route: run.route,
+      ids: run.list.map(function (q) { return q.id; }),
+      picks: run.picks, orders: run.orders, extra: run.extra,
+      requeue: run.requeue
+    });
+  }
+  function clearRun() {
+    try { localStorage.removeItem(RUN_KEY); } catch (e) { /* private mode */ }
+  }
+  function loadRun(scope, kind) {
+    var raw = load(RUN_KEY);
+    if (!raw.route || raw.route !== scope.id + "/" + kind) return null;
+    var list = [];
+    for (var i = 0; i < (raw.ids || []).length; i++) {
+      var q = qById[raw.ids[i]];
+      if (!q) return null;       // the question pool changed since; start fresh
+      list.push(q);
+    }
+    if (!list.length || !raw.picks || raw.picks.length > list.length) return null;
+    var right = 0;
+    raw.picks.forEach(function (p, j) { if (p === list[j].a) right++; });
+    var sane = raw.orders && raw.orders.length === list.length &&
+               raw.extra && raw.extra.length === list.length;
+    return {
+      route: raw.route, scope: scope, kind: kind, list: list,
+      i: raw.picks.length, right: right, blind: kind === "mock",
+      picks: raw.picks.slice(), done: false,
+      extra: sane ? raw.extra : list.map(function () { return false; }),
+      requeue: raw.requeue || {},
+      orders: sane ? raw.orders
+                   : list.map(function () { return shuffle([0, 1, 2, 3]); })
+    };
   }
 
   function record(qid, right) {
@@ -271,18 +312,29 @@
   function runner(scope, kind) {
     var route = scope.id + "/" + kind;
     if (!currentRun || currentRun.route !== route || currentRun.done) {
-      var list = buildList(scope, kind);
-      if (!list.length) {
-        app.innerHTML = '<div class="crumb"><a href="#/s/' + scope.id +
-          '">&larr; ' + esc(scope.label) + '</a></div><div class="empty">Nothing here yet.</div>';
+      currentRun = loadRun(scope, kind);
+      if (currentRun && currentRun.i >= currentRun.list.length) {
+        // Everything was answered; the refresh happened on the last feedback
+        // screen. Finish rather than re-asking the final question.
+        currentRun.done = true;
+        clearRun();
+        summary();
         return;
       }
-      currentRun = {
-        route: route, scope: scope, kind: kind, list: list, i: 0, right: 0,
-        blind: kind === "mock", picks: [], done: false,
-        extra: list.map(function () { return false; }), requeue: {},
-        orders: list.map(function (q) { return shuffle([0, 1, 2, 3]); })
-      };
+      if (!currentRun) {
+        var list = buildList(scope, kind);
+        if (!list.length) {
+          app.innerHTML = '<div class="crumb"><a href="#/s/' + scope.id +
+            '">&larr; ' + esc(scope.label) + '</a></div><div class="empty">Nothing here yet.</div>';
+          return;
+        }
+        currentRun = {
+          route: route, scope: scope, kind: kind, list: list, i: 0, right: 0,
+          blind: kind === "mock", picks: [], done: false,
+          extra: list.map(function () { return false; }), requeue: {},
+          orders: list.map(function (q) { return shuffle([0, 1, 2, 3]); })
+        };
+      }
     }
     renderQ();
   }
@@ -296,7 +348,7 @@
     var tag = (!run.blind && q.src === "quiz") ? ' <span class="tag quiz">chapter quiz</span>' : "";
     if (run.extra[run.i]) tag += ' <span class="tag past">again</span>';
     var html = '<div class="crumb"><a href="#/s/' + run.scope.id + '">&larr; ' +
-      esc(run.scope.label) + "</a></div>" +
+      esc(run.scope.label) + '</a> · <a href="#" id="restart">start over</a></div>' +
       '<div class="qhead"><span>' + (run.i + 1) + " / " + run.list.length +
       "</span><span>Ch " + (+q.ch.slice(2)) + tag + "</span></div>" +
       '<div class="stem">' + esc(q.stem) + "</div>";
@@ -308,6 +360,12 @@
     app.innerHTML = html;
     Array.prototype.forEach.call(app.querySelectorAll(".opt"), function (b) {
       b.addEventListener("click", function () { answer(+b.dataset.oi); });
+    });
+    document.getElementById("restart").addEventListener("click", function (e) {
+      e.preventDefault();
+      clearRun();
+      currentRun = null;
+      runner(run.scope, run.kind);
     });
   }
 
@@ -330,6 +388,7 @@
         run.extra.splice(at, 0, true);
       }
     }
+    saveRun(run);
     if (run.blind) { step(); return; }
     Array.prototype.forEach.call(app.querySelectorAll(".opt"), function (b) {
       b.disabled = true;
@@ -371,6 +430,7 @@
     run.i++;
     if (run.i < run.list.length) { renderQ(); return; }
     run.done = true;
+    clearRun();
     if (run.blind) {
       mocks[run.scope.id] = { score: run.right, total: run.list.length,
                               when: new Date().toISOString().slice(0, 10) };
@@ -431,7 +491,9 @@
     if (confirm("Erase all progress saved in this browser?")) {
       localStorage.removeItem(REC_KEY);
       localStorage.removeItem(MOCK_KEY);
+      clearRun();
       recs = {}; mocks = {};
+      currentRun = null;
       location.hash = "#/";
       render();
     }

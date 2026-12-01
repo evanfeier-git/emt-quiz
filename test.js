@@ -104,7 +104,8 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(__dirname + "/data.js", "utf8"), sandbox);
 const DATA = sandbox.window.EMTQ;
-vm.runInContext(fs.readFileSync(__dirname + "/app.js", "utf8"), sandbox);
+const appSrc = fs.readFileSync(__dirname + "/app.js", "utf8");
+vm.runInContext(appSrc, sandbox);
 
 function go(hash) { locationShim.hash = hash; windowShim._hashchange(); }
 function opts() { return roots.app.querySelectorAll("opt"); }
@@ -268,6 +269,25 @@ while (opts().length) { clickOpt(false); s++; if (s > 30) break; }
 ok(s === 20, "ch34 mock served 20 (" + s + ")");
 ok(roots.app.innerHTML.includes("m exp"), "mock misses carry explanations");
 ok(roots.app.innerHTML.includes("Test explanation"), "explanation text renders in summary");
+
+// ---- mid-run resume ----------------------------------------------------------
+
+console.log("mid-run resume");
+go("#/s/medical/mock");
+for (let k = 0; k < 7; k++) clickOpt(true);
+ok(!!store["emtq-run-v1"], "in-flight run persists after each answer");
+vm.runInContext(appSrc, sandbox);           // simulate a full page reload
+ok(roots.app.innerHTML.includes("8 / 20"), "reload resumes the mock at question 8");
+let res = 7;
+while (opts().length) { clickOpt(false); res++; if (res > 40) break; }
+ok(res === 20, "resumed mock completes the remaining 13 (" + res + ")");
+ok(roots.app.innerHTML.includes("7 / 20"), "final score counts the 7 pre-refresh answers");
+ok(!store["emtq-run-v1"], "a finished run clears the saved slot");
+go("#/s/medical/mock");
+clickOpt(true);
+documentShim.getElementById("restart").click();
+ok(roots.app.innerHTML.includes("1 / 20") && !store["emtq-run-v1"],
+   "start over discards the saved run and rebuilds");
 
 // ---- reset -----------------------------------------------------------------
 
