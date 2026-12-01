@@ -242,7 +242,11 @@
       var inRound = {};
       m.forEach(function (q) { inRound[q.id] = true; });
       var unseen = scope.qs.filter(function (q) { return !recs[q.id] && !inRound[q.id]; });
-      var list = m.concat(unseen.slice(0, SET_SIZE - m.length));
+      // Random within each source so chapters interleave, but chapter-quiz
+      // questions still come before bank ones (they're the likelier quiz items).
+      var uq = shuffle(unseen.filter(function (q) { return q.src === "quiz"; }));
+      var ub = shuffle(unseen.filter(function (q) { return q.src === "bank"; }));
+      var list = m.concat(uq.concat(ub).slice(0, SET_SIZE - m.length));
       if (list.length < SET_SIZE) {
         var rest = shuffle(scope.qs.filter(function (q) { return !inRound[q.id]; }))
           .filter(function (q) { return list.indexOf(q) < 0; });

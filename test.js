@@ -216,8 +216,13 @@ ok(roots.app.innerHTML.includes("last 10/20"), "scope view shows last mock score
 console.log("round flow");
 go("#/s/final/round");
 let r = 0;
-while (opts().length) { clickOpt(true); next(); r++; if (r > 30) break; }
+const roundChs = new Set();
+while (opts().length) {
+  roundChs.add(DATA.questions.find((x) => x.stem === stemOf()).ch);
+  clickOpt(true); next(); r++; if (r > 30) break;
+}
 ok(r === 20, "round served exactly 20 (" + r + ")");
+ok(roundChs.size >= 3, "round mixes chapters, not payload order (" + roundChs.size + " chapters)");
 ok(documentShim.getElementById("again") !== null, "round offers another round");
 
 // ---- why button (pre-generated explanations) -------------------------------
