@@ -201,8 +201,13 @@ ok(!roots.app.innerHTML.includes("Review"), "review pile empties once answered r
 console.log("mock flow");
 go("#/s/medical/mock");
 let n = 0;
-while (opts().length) { clickOpt(n % 2 === 0); n++; if (n > 30) break; }
+const mockChs = new Set();
+while (opts().length) {
+  mockChs.add(DATA.questions.find((x) => x.stem === stemOf()).ch);
+  clickOpt(n % 2 === 0); n++; if (n > 30) break;
+}
 ok(n === 20, "mock served exactly 20 blind questions (" + n + ")");
+ok(mockChs.size >= 3, "mock draw is random across chapters (" + mockChs.size + " chapters)");
 ok(roots.app.innerHTML.includes("10 / 20"), "mock scored 10/20");
 ok(roots.app.innerHTML.includes("Missed"), "mock lists the misses");
 ok(roots.app.innerHTML.includes("You chose"), "miss review shows the chosen option");
