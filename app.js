@@ -199,8 +199,10 @@
       "<p>Two sources, merged, with duplicates removed so a mock never asks the same " +
       "thing twice:</p>" +
       '<p><span class="tag quiz">chapter quiz</span> questions were recorded from the ' +
-      "course's own chapter quizzes, with the answers that scored correct. On recent " +
-      "in-class quizzes, about half the questions came word for word from this pool.</p>" +
+      "course's own chapter quizzes, with the answers that scored correct. Early " +
+      "in-class quizzes drew about half their questions word for word from this " +
+      "pool; the 12/4 medical review mostly used freshly worded bank questions " +
+      "instead, so drill both sides.</p>" +
       "<p>The rest reconstruct the publisher's test bank for the AAOS <i>Emergency " +
       "Care</i> 12e textbook, the same bank the chapter quizzes draw on and the one " +
       "the written final is built from. There is no official bank file here: these " +
