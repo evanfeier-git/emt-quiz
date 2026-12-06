@@ -70,7 +70,15 @@ def main():
         members.sort(key=lambda i: (0 if src[i] == "quiz" else 1, order[i]))
         drop += members[1:]
 
-    drop.sort(key=lambda i: order[i])
+    # MERGE with the existing list, never replace it: the sweep runs on the
+    # already-filtered payload (emt.py applies dupes.json upstream now), so a
+    # rerun only ever sees NEW pairs — rebuilding from scratch would resurrect
+    # every previously dropped twin.
+    path = HERE / "dupes.json"
+    if path.exists():
+        drop = list(set(drop) | set(json.loads(path.read_text()).get("drop", [])))
+
+    drop.sort(key=lambda i: order.get(i, 10 ** 9))
     (HERE / "dupes.json").write_text(json.dumps(
         {"_comment": "Near-duplicate questions dropped from the payload; the kept "
                      "copy is the chapter-quiz version where one exists. Built by "

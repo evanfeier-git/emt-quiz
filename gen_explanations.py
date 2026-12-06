@@ -99,7 +99,9 @@ def run_chapter(ch, qs):
         got = ask(todo[i:i + CHUNK])
         done.update(got)
         path.write_text(json.dumps(done, ensure_ascii=False, indent=0))
-    missing = len(qs) - len(done)
+    # Count ids actually uncovered — len(done) includes orphans for questions
+    # since dropped as duplicates, which once made this negative.
+    missing = sum(1 for q in qs if q["id"] not in done)
     print(f"{ch}: {len(done)}/{len(qs)} explained"
           + (f" ({missing} MISSING)" if missing else "")
           + f" in {time.time() - t0:.0f}s", flush=True)
