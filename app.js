@@ -614,11 +614,22 @@
         if (wb.disabled) return;
         wb.disabled = true;
         document.getElementById("expslot").innerHTML = expHtml;
+        scrollToExp();
       });
     }
     var nb = document.getElementById("next");
     nb.addEventListener("click", step);
-    nb.focus();
+    // A miss shows its explanation straight away, but it sits below the buttons
+    // and on a phone that is under the fold. Scroll to it instead of to Next;
+    // `nearest` leaves a short explanation at the bottom of the view and aligns
+    // a long one to its top, so it reads from the beginning either way.
+    if (!right && hasWhy) { nb.focus({ preventScroll: true }); scrollToExp(); }
+    else nb.focus();
+  }
+
+  function scrollToExp() {
+    var s = document.getElementById("expslot");
+    if (s && s.scrollIntoView) s.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   // Back: one question earlier, with whatever was answered there. In a feedback

@@ -13,6 +13,7 @@ function ok(cond, msg) {
 // ---- DOM shim --------------------------------------------------------------
 
 const liveEls = new Set();
+const scrolledTo = [];
 
 class El {
   constructor(id, attrs) {
@@ -63,6 +64,9 @@ class El {
   addEventListener(type, fn) { (this._listeners[type] = this._listeners[type] || []).push(fn); }
   click() { (this._listeners.click || []).forEach((fn) => fn({ preventDefault() {} })); }
   focus() {}
+  // An explanation left under the fold is as good as no explanation, so where
+  // the page scrolls is behaviour worth asserting on.
+  scrollIntoView() { scrolledTo.push(this.id || ""); }
 }
 
 const roots = {
@@ -319,6 +323,21 @@ ok(roundChs.size >= 3, "round mixes chapters, not payload order (" + roundChs.si
 ok(documentShim.getElementById("again") !== null, "round offers another round");
 
 // ---- why button (pre-generated explanations) -------------------------------
+
+console.log("scrolling to the explanation");
+{
+  injectExp("ch20");
+  go("#/s/ch20/set/1");
+  scrolledTo.length = 0;
+  clickOpt(false);                                  // a miss explains itself
+  ok(scrolledTo.includes("expslot"), "a miss scrolls its explanation into view");
+  next();
+  scrolledTo.length = 0;
+  clickOpt(true);                                   // a right answer does not
+  ok(!scrolledTo.includes("expslot"), "a right answer does not scroll — nothing shown yet");
+  documentShim.getElementById("why").click();
+  ok(scrolledTo.includes("expslot"), "tapping Why scrolls to what it revealed");
+}
 
 console.log("why button");
 function injectExp(ch) {
