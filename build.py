@@ -14,6 +14,7 @@ The public payload is deliberately smaller than the app's:
 A leak check greps the emitted payload for strings that must not publish and the
 build FAILS if any appear.
 """
+import hashlib
 import json
 import re
 import sys
@@ -121,6 +122,17 @@ def main():
         sys.exit("refusing to write data.js: inline *(...)* note survived")
 
     OUT.write_text(text)
+
+    # Cache-bust the asset URLs: Pages serves max-age=600 and a browser that
+    # mixes a fresh app.js with a stale data.js (or vice versa) renders wrong —
+    # tier presets would read as empty. Versioned URLs make index.html the only
+    # thing that can ever be briefly stale.
+    stamp = hashlib.md5(text.encode() + (HERE / "app.js").read_bytes()
+                        + (HERE / "style.css").read_bytes()).hexdigest()[:10]
+    idx = (HERE / "index.html").read_text()
+    idx = re.sub(r'(?:href|src)="(data\.js|app\.js|style\.css)[^"]*"',
+                 lambda m: m.group(0).split('="')[0] + f'="{m.group(1)}?v={stamp}"', idx)
+    (HERE / "index.html").write_text(idx)
     kb = OUT.stat().st_size // 1024
     print(f"data.js: {len(out)} questions ({counts['quiz']} quiz + "
           f"{counts['bank']} bank), {dropped} near-dupes dropped, "
