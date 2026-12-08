@@ -376,6 +376,53 @@ documentShim.getElementById("restart").click();
 ok(roots.app.innerHTML.includes("1 / 100") && !store["emtq-run-v1"],
    "start over discards the saved run and rebuilds");
 
+// ---- back navigation -------------------------------------------------------
+
+console.log("back: feedback run");
+go("#/s/ch16/set/1");
+const q1 = stemOf();
+clickOpt(true); next();
+const q2 = stemOf();
+ok(q1 !== q2, "advanced to a second question");
+documentShim.getElementById("back").click();
+ok(stemOf() === q1, "Back returns to the previous question");
+ok(/Right|answer is highlighted/.test(documentShim.getElementById("after").innerHTML),
+   "and shows the verdict it had, not a fresh question");
+ok(opts().every((b) => b.disabled), "a revisited answered question is read-only");
+documentShim.getElementById("next").click();
+ok(stemOf() === q2, "forward returns to where you were");
+ok(!documentShim.getElementById("back").disabled, "Back stays available");
+
+console.log("back: blind mock can change an answer");
+store["emtq-v1"] = "{}";
+vm.runInContext(appSrc, sandbox);
+go("#/s/ch34/mock");
+const m1 = DATA.questions.find((x) => x.stem === stemOf());
+clickOpt(false);                       // answer Q1 wrong, auto-advances
+const m2stem = stemOf();
+documentShim.getElementById("back").click();
+ok(stemOf() === m1.stem, "Back reaches the previous mock question");
+ok(opts().some((b) => b.classList.contains("sel")), "the earlier pick is shown as selected");
+ok(!opts().some((b) => b.disabled), "a blind question stays answerable");
+ok(!/Right|highlighted|expbox/.test(documentShim.getElementById("after").innerHTML),
+   "and reveals nothing about it — still blind");
+clickOpt(true);                        // change it to the right answer
+ok(stemOf() === m2stem, "changing the answer moves forward again");
+let seen = 2;
+while (opts().length) { clickOpt(true); seen++; if (seen > 40) break; }
+const mk = JSON.parse(store["emtq-mocks-v1"]);
+ok(mk.ch34.score === 20, "the corrected answer counts — 20/20, not 19 (" + mk.ch34.score + ")");
+
+console.log("back: position survives a reload");
+store["emtq-v1"] = "{}"; delete store["emtq-mocks-v1"];
+vm.runInContext(appSrc, sandbox);
+go("#/s/ch34/mock");
+clickOpt(true); clickOpt(true); clickOpt(true);
+documentShim.getElementById("back").click();
+const atStem = stemOf();
+vm.runInContext(appSrc, sandbox);      // full page reload
+ok(stemOf() === atStem, "a reload resumes where Back left off, not at the frontier");
+
 // ---- reset -----------------------------------------------------------------
 
 console.log("reset");

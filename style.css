@@ -108,3 +108,5 @@ button:disabled { opacity: .45; cursor: default; }
 .nest .sub { color: var(--mut); font-size: 12.5px; margin-top: 1px; }
 .tag.heavy { background: var(--blue-soft); color: var(--blue); }
 .tag.light { background: var(--line); color: var(--mut); }
+/* A blind mock's current pick: chosen, but nothing revealed about it. */
+.opt.sel { border-color: var(--blue); background: var(--blue-soft); }

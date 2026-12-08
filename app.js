@@ -41,6 +41,9 @@
     save(RUN_KEY, {
       route: run.route,
       ids: run.list.map(function (q) { return q.id; }),
+      // `i` is saved explicitly now: with Back, the position is no longer the
+      // same thing as how many answers have been given.
+      i: run.i,
       picks: run.picks, orders: run.orders, extra: run.extra,
       requeue: run.requeue
     });
@@ -64,7 +67,10 @@
                raw.extra && raw.extra.length === list.length;
     return {
       route: raw.route, scope: scope, kind: kind, list: list,
-      i: raw.picks.length, right: right, blind: kind === "mock",
+      // A run saved before Back existed has no `i`; its position was its answer
+      // count, so fall back to that rather than dropping someone mid-mock.
+      i: Math.min(typeof raw.i === "number" ? raw.i : raw.picks.length, list.length),
+      right: right, blind: kind === "mock",
       picks: raw.picks.slice(), done: false,
       extra: sane ? raw.extra : list.map(function () { return false; }),
       requeue: raw.requeue || {},
@@ -513,10 +519,31 @@
         esc(q.opts[oi]) + "</button>";
     });
     html += '<div id="after"></div>';
+    if (run.i > 0) {
+      html += '<div class="btnrow"><button id="back">&larr; Back</button></div>';
+    }
     app.innerHTML = html;
     Array.prototype.forEach.call(app.querySelectorAll(".opt"), function (b) {
       b.addEventListener("click", function () { answer(+b.dataset.oi); });
     });
+    var bb = document.getElementById("back");
+    if (bb && run.i > 0) bb.addEventListener("click", goBack);
+    // Landing on a question that was already answered — by walking Back, or by
+    // resuming a saved run onto one.
+    var pick = run.picks[run.i];
+    if (pick != null && !run.blind) {
+      showFeedback(q, pick);
+    } else if (pick != null) {
+      // Blind: the pick is shown and still changeable, with a way forward that
+      // does not require re-answering.
+      Array.prototype.forEach.call(app.querySelectorAll(".opt"), function (b) {
+        if (+b.dataset.oi === pick) b.classList.add("sel");
+      });
+      document.getElementById("after").innerHTML =
+        '<div class="btnrow"><button class="primary" id="next">' +
+        (run.i + 1 < run.list.length ? "Next" : "Finish") + "</button></div>";
+      document.getElementById("next").addEventListener("click", step);
+    }
     document.getElementById("restart").addEventListener("click", function (e) {
       e.preventDefault();
       clearRun();
@@ -529,12 +556,16 @@
     var run = currentRun;
     var q = run.list[run.i];
     var right = oi === q.a;
+    var revising = run.picks[run.i] != null;
     record(q.id, right);
-    if (right) run.right++;
-    run.picks.push(oi);
+    // A blind run's score is recomputed from the picks when it finishes, since
+    // Back means any answer can still change. Feedback runs can't be revised,
+    // so they keep counting as they go.
+    if (right && !run.blind) run.right++;
+    run.picks[run.i] = oi;
     // The relearn requeue: a miss comes back ~5 questions later in the same run,
     // capped, until answered right. Requeued showings don't count in the score.
-    if (!right && !run.blind) {
+    if (!right && !run.blind && !revising) {
       var rq = run.requeue[q.id] || 0;
       if (rq < 4) {
         run.requeue[q.id] = rq + 1;
@@ -546,6 +577,15 @@
     }
     saveRun(run);
     if (run.blind) { step(); return; }
+    showFeedback(q, oi);
+  }
+
+  // The answered state of a question: options locked and marked, verdict, Why,
+  // and the way onward. Shared by answering and by walking Back onto a question
+  // already answered, so a revisited one looks exactly as it did.
+  function showFeedback(q, oi) {
+    var run = currentRun;
+    var right = oi === q.a;
     Array.prototype.forEach.call(app.querySelectorAll(".opt"), function (b) {
       b.disabled = true;
       var boi = +b.dataset.oi;
@@ -581,13 +621,30 @@
     nb.focus();
   }
 
+  // Back: one question earlier, with whatever was answered there. In a feedback
+  // run that is a read-only look at the verdict and explanation; in a blind mock
+  // the pick is still live and can be changed, which is what makes Back worth
+  // having on an exam rehearsal.
+  function goBack() {
+    var run = currentRun;
+    if (!run || run.i <= 0) return;
+    run.i--;
+    saveRun(run);
+    renderQ();
+  }
+
   function step() {
     var run = currentRun;
     run.i++;
-    if (run.i < run.list.length) { renderQ(); return; }
+    // Save AFTER moving: answer() persists the pick at the old position, so
+    // without this a reload would resume onto the question just answered.
+    if (run.i < run.list.length) { saveRun(run); renderQ(); return; }
     run.done = true;
     clearRun();
     if (run.blind) {
+      run.right = run.list.reduce(function (n, q, j) {
+        return n + (run.picks[j] === q.a ? 1 : 0);
+      }, 0);
       mocks[run.scope.id] = { score: run.right, total: run.list.length,
                               when: new Date().toISOString().slice(0, 10) };
       save(MOCK_KEY, mocks);
