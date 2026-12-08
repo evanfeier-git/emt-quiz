@@ -136,6 +136,14 @@ ok(new Set(DATA.questions.map((q) => q.id)).size === DATA.questions.length, "ids
 const chIds = new Set(DATA.chapters.map((c) => c.id));
 ok(DATA.questions.every((q) => chIds.has(q.ch)), "every question's chapter is listed");
 ok(DATA.presets.every((p) => p.chapters.every((c) => /^ch\d\d$/.test(c))), "preset scopes well-formed");
+ok(DATA.questions.every((q) => q.t === 0 || q.t === 1 || q.t === 2), "every question carries a tier");
+const t0 = DATA.questions.filter((q) => q.t === 0).length;
+const t01 = DATA.questions.filter((q) => q.t <= 1).length;
+ok(t0 > 1100 && t01 > 1500 && t01 < DATA.questions.length,
+   "tiers nest sensibly (" + t0 + " core / " + t01 + " core+next / " + DATA.questions.length + ")");
+ok(DATA.presets.some((p) => p.id === "final-core" && p.tier === 0)
+   && DATA.presets.some((p) => p.id === "final-core-next" && p.tier === 1), "tier presets present");
+ok(!DATA.presets.some((p) => p.id === "medical"), "medical preset retired");
 const banned = /canvas|quizlet|evan|feiereisel|re-keyed|north seattle/i;
 ok(!banned.test(JSON.stringify(DATA)), "no provenance strings in payload");
 
@@ -144,7 +152,9 @@ ok(!banned.test(JSON.stringify(DATA)), "no provenance strings in payload");
 console.log("home view");
 go("#/");
 ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
-ok(roots.app.innerHTML.includes("Medical review quiz"), "home shows the medical preset");
+ok(roots.app.innerHTML.includes("Final · Core"), "home shows the Core preset");
+ok(!roots.app.innerHTML.includes("Medical review quiz"), "the medical preset is retired");
+ok(roots.app.innerHTML.includes("how were they chosen"), "home has the tier explainer");
 ok(roots.headnote.textContent.includes("questions"), "headnote shows the pool size");
 ok(roots.app.innerHTML.includes("Where these questions come from"), "home has the About block");
 ok(roots.app.innerHTML.includes("96.4%"), "About states the blind-check match rate");
@@ -200,22 +210,24 @@ ok(!roots.app.innerHTML.includes("Review"), "review pile empties once answered r
 // ---- mock ------------------------------------------------------------------
 
 console.log("mock flow");
-go("#/s/medical/mock");
-let n = 0;
+go("#/s/final-core/mock");
+let n = 0, mockMaxT = 0;
 const mockChs = new Set();
 while (opts().length) {
-  mockChs.add(DATA.questions.find((x) => x.stem === stemOf()).ch);
-  clickOpt(n % 2 === 0); n++; if (n > 30) break;
+  const mq = DATA.questions.find((x) => x.stem === stemOf());
+  mockChs.add(mq.ch); mockMaxT = Math.max(mockMaxT, mq.t);
+  clickOpt(n % 2 === 0); n++; if (n > 120) break;
 }
-ok(n === 20, "mock served exactly 20 blind questions (" + n + ")");
+ok(n === 100, "Core mock served the full 100 blind questions (" + n + ")");
 ok(mockChs.size >= 3, "mock draw is random across chapters (" + mockChs.size + " chapters)");
-ok(roots.app.innerHTML.includes("10 / 20"), "mock scored 10/20");
+ok(mockMaxT === 0, "Core mock draws only tier-0 questions");
+ok(roots.app.innerHTML.includes("50 / 100"), "mock scored 50/100");
 ok(roots.app.innerHTML.includes("Missed"), "mock lists the misses");
 ok(roots.app.innerHTML.includes("You chose"), "miss review shows the chosen option");
 const mocks = JSON.parse(store["emtq-mocks-v1"]);
-ok(mocks.medical && mocks.medical.score === 10, "mock score persisted");
-go("#/s/medical");
-ok(roots.app.innerHTML.includes("last 10/20"), "scope view shows last mock score");
+ok(mocks["final-core"] && mocks["final-core"].score === 50, "mock score persisted under its own scope");
+go("#/s/final-core");
+ok(roots.app.innerHTML.includes("last 50/100"), "scope view shows last mock score");
 
 // ---- round -----------------------------------------------------------------
 
@@ -273,20 +285,20 @@ ok(roots.app.innerHTML.includes("Test explanation"), "explanation text renders i
 // ---- mid-run resume ----------------------------------------------------------
 
 console.log("mid-run resume");
-go("#/s/medical/mock");
+go("#/s/final-core/mock");
 for (let k = 0; k < 7; k++) clickOpt(true);
 ok(!!store["emtq-run-v1"], "in-flight run persists after each answer");
 vm.runInContext(appSrc, sandbox);           // simulate a full page reload
-ok(roots.app.innerHTML.includes("8 / 20"), "reload resumes the mock at question 8");
+ok(roots.app.innerHTML.includes("8 / 100"), "reload resumes the mock at question 8");
 let res = 7;
-while (opts().length) { clickOpt(false); res++; if (res > 40) break; }
-ok(res === 20, "resumed mock completes the remaining 13 (" + res + ")");
-ok(roots.app.innerHTML.includes("7 / 20"), "final score counts the 7 pre-refresh answers");
+while (opts().length) { clickOpt(false); res++; if (res > 120) break; }
+ok(res === 100, "resumed mock completes the remaining 93 (" + res + ")");
+ok(roots.app.innerHTML.includes("7 / 100"), "final score counts the 7 pre-refresh answers");
 ok(!store["emtq-run-v1"], "a finished run clears the saved slot");
-go("#/s/medical/mock");
+go("#/s/final-core/mock");
 clickOpt(true);
 documentShim.getElementById("restart").click();
-ok(roots.app.innerHTML.includes("1 / 20") && !store["emtq-run-v1"],
+ok(roots.app.innerHTML.includes("1 / 100") && !store["emtq-run-v1"],
    "start over discards the saved run and rebuilds");
 
 // ---- reset -----------------------------------------------------------------

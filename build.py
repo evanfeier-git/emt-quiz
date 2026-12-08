@@ -42,10 +42,16 @@ STEM_PREFIX = {
     "bank:prep-ch01-15:Q251": "I",      # "n infants and children..."
 }
 
+# The medical-review preset retired 2026-12-05 (quiz is past). The three final
+# presets are nested zoom levels on one pool: `tier` caps which questions are in
+# scope (q.t <= tier); the full preset keeps id "final" so stored mock scores
+# stay attached.
 PRESETS = [
-    {"id": "medical", "label": "Medical review quiz", "date": "2026-12-04",
-     "chapters": [f"ch{n:02d}" for n in range(16, 25)], "mock": 20},
-    {"id": "final", "label": "Final exam", "date": "2026-12-10",
+    {"id": "final-core", "label": "Final · Core", "date": "2026-12-10",
+     "chapters": [f"ch{n:02d}" for n in range(1, 42)], "mock": 100, "tier": 0},
+    {"id": "final-core-next", "label": "Final · Core + Next", "date": "2026-12-10",
+     "chapters": [f"ch{n:02d}" for n in range(1, 42)], "mock": 100, "tier": 1},
+    {"id": "final", "label": "Final · everything", "date": "2026-12-10",
      "chapters": [f"ch{n:02d}" for n in range(1, 42)], "mock": 100},
 ]
 
@@ -78,6 +84,20 @@ def main():
             "src": src,
         })
 
+    # Priority tier per question (final-priority.json via the app's own
+    # resolver; private ids differ from public ones only by the direction
+    # segment): t 0 = core, 1 = next, 2 = the rest. Fail loudly if the tiers
+    # are gone — hollow tier presets would read as "nothing left to study".
+    tiers = emt.priority_tiers()
+    if not tiers.get("core"):
+        sys.exit("final-priority.json missing/empty; tier presets would be hollow")
+    pub = {k: {cid.replace(":mc:", ":", 1) for cid in v} for k, v in tiers.items()}
+    tcounts = {0: 0, 1: 0, 2: 0}
+    for q in out:
+        q["t"] = 0 if q["id"] in pub["core"] else \
+                 1 if q["id"] in pub.get("next", set()) else 2
+        tcounts[q["t"]] += 1
+
     chapters = [{"id": c["id"], "num": c["num"], "title": c["title"],
                  "total": c["total"]} for c in emt.mc_chapters()]
 
@@ -104,6 +124,7 @@ def main():
     kb = OUT.stat().st_size // 1024
     print(f"data.js: {len(out)} questions ({counts['quiz']} quiz + "
           f"{counts['bank']} bank), {dropped} near-dupes dropped, "
+          f"tiers {tcounts[0]}/{tcounts[0]+tcounts[1]}/{len(out)}, "
           f"{len(chapters)} chapters, {kb} KB")
 
 

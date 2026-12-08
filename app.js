@@ -122,7 +122,11 @@
     for (var i = 0; i < DATA.presets.length; i++) {
       var p = DATA.presets[i];
       if (p.id === id) {
-        return { id: id, label: p.label, chapters: p.chapters, qs: scopeQs(p.chapters),
+        var qs = scopeQs(p.chapters);
+        // Tier presets are nested zoom levels on one pool: 0 = core,
+        // 1 = core + next; no tier field means everything.
+        if (p.tier != null) qs = qs.filter(function (q) { return q.t <= p.tier; });
+        return { id: id, label: p.label, chapters: p.chapters, qs: qs,
                  mock: p.mock || 20, date: p.date, isChapter: false };
       }
     }
@@ -186,6 +190,33 @@
         '<div class="sub">' + pr.total.toLocaleString() + " questions · " +
         pr.seen + " seen · " + pr.right + " right</div>" + bar(pr) + "</a>";
     });
+    var tc = { 0: 0, 1: 0, 2: 0 };
+    DATA.questions.forEach(function (q) { tc[q.t] = (tc[q.t] || 0) + 1; });
+    var nCore = tc[0], nNext = tc[0] + tc[1], nAll = DATA.questions.length;
+    html += '<div class="card"><details><summary><b>&#9432; Core and Next — ' +
+      "what's the difference, and how were they chosen?</b></summary>" +
+      "<p>One pool of " + nAll.toLocaleString() + " questions, three zoom levels. " +
+      "A question's progress is the same everywhere, so switching between them " +
+      "loses nothing.</p>" +
+      "<p><b>Final · Core (" + nCore.toLocaleString() + ")</b> — every recorded " +
+      "chapter-quiz question, everything on the practice final, and each " +
+      "chapter's most-copied bank questions. Work this first.</p>" +
+      "<p><b>Final · Core + Next (" + nNext.toLocaleString() + ")</b> — all of " +
+      "Core plus the next band of bank questions by copy count (" +
+      (nNext - nCore).toLocaleString() + " more).</p>" +
+      "<p><b>Final · everything (" + nAll.toLocaleString() + ")</b> — adds the " +
+      "lowest-yield rest: questions found in only a single shared study set, and " +
+      "near-rewordings of questions already in a higher tier.</p>" +
+      "<p><b>How the cut was made:</b> the more independently shared study sets " +
+      "carry a question, the likelier it is a real bank item the final can draw " +
+      "from. Checked against the 12/4 in-class quiz: 12 of its 20 questions sat " +
+      "in Core, 17 in Core + Next, and only 2 in the rest. One quiz is thin " +
+      "evidence, so treat the tiers as odds, not a guarantee.</p>" +
+      "<p><b>Suggested use:</b> drill Core first — Practice 20 serves your " +
+      "misses first, then unseen questions. When Core is solid, widen to " +
+      "Core + Next. Take the 100-question Mock on <i>Final · everything</i>, so " +
+      "your score reflects the real exam's full draw.</p>" +
+      "</details></div>";
     html += "<h2>Chapters</h2>";
     DATA.chapters.forEach(function (c) {
       var pr = progress(scopeQs([c.id]));
