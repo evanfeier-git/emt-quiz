@@ -137,6 +137,12 @@ const chIds = new Set(DATA.chapters.map((c) => c.id));
 ok(DATA.questions.every((q) => chIds.has(q.ch)), "every question's chapter is listed");
 ok(DATA.presets.every((p) => p.chapters.every((c) => /^ch\d\d$/.test(c))), "preset scopes well-formed");
 ok(DATA.questions.every((q) => q.t === 0 || q.t === 1 || q.t === 2), "every question carries a tier");
+ok(DATA.chapters.every((c) => typeof c.w === "number" && c.w > 0), "every chapter carries an exam weight");
+const heavy = DATA.chapters.filter((c) => c.band === "heavy").map((c) => c.id);
+ok(heavy.includes("ch17") && heavy.includes("ch11"), "cardiovascular and airway are high yield");
+ok(DATA.chapters.find((c) => c.id === "ch17").w >
+   DATA.chapters.find((c) => c.id === "ch20").w * 3, "and far outweigh endocrine");
+ok(DATA.chapters.every((c) => c.w >= 0.2), "no chapter is weighted to nothing");
 const t0 = DATA.questions.filter((q) => q.t === 0).length;
 const t01 = DATA.questions.filter((q) => q.t <= 1).length;
 ok(t0 > 1100 && t01 > 1500 && t01 < DATA.questions.length,
@@ -155,6 +161,8 @@ console.log("home view");
 go("#/");
 ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
 ok(roots.app.innerHTML.includes("Written final"), "home groups the final into one card");
+ok(roots.app.innerHTML.includes("high yield"), "chapter rows carry the yield tag");
+ok(/High yield \/ low yield/.test(roots.app.innerHTML), "explainer covers the tags");
 ok(/class="nest d1[^"]*"[\s\S]*?Core[\s\S]*?class="nest d2[^"]*"[\s\S]*?Core \+ likely[\s\S]*?class="nest d3[^"]*"[\s\S]*?Everything/
    .test(roots.app.innerHTML), "its three sizes nest, widening as they indent");
 ok(!/Core \+ Next/i.test(roots.app.innerHTML), "the confusing 'Next' label is gone");
@@ -269,6 +277,29 @@ go("#/s/final-core");
 ok(roots.app.innerHTML.includes("last 50/100"), "scope view shows last mock score");
 
 // ---- round -----------------------------------------------------------------
+
+console.log("weighted round draw");
+// Over many rounds a heavy chapter must appear more than a light one of similar
+// size — the tilt is the feature, and a flat shuffle would hide a broken weight.
+{
+  const before = JSON.stringify(store);
+  let hv = 0, lt = 0;
+  for (let t = 0; t < 12; t++) {
+    store["emtq-v1"] = "{}";
+    vm.runInContext(appSrc, sandbox);
+    go("#/s/final/round");
+    while (opts().length) {
+      const q = DATA.questions.find((x) => x.stem === stemOf());
+      const band = DATA.chapters.find((c) => c.id === q.ch).band;
+      if (band === "heavy") hv++; else if (band === "light") lt++;
+      clickOpt(true); next();
+    }
+  }
+  ok(hv > lt, "practice rounds lean toward high-yield chapters (" + hv + " vs " + lt + ")");
+  Object.keys(store).forEach((k) => delete store[k]);
+  Object.assign(store, JSON.parse(before));
+  vm.runInContext(appSrc, sandbox);
+}
 
 console.log("round flow");
 go("#/s/final/round");

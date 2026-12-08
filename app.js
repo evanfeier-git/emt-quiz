@@ -107,6 +107,17 @@
 
   // ---- scopes --------------------------------------------------------------
 
+  // Weighted sample without replacement (Efraimidis-Spirakis): a question's sort
+  // key is random^(1/w), so a chapter worth 2.5x an average one comes up about
+  // 2.5x as often — a tilt, never an exclusion, and still random every round.
+  function wshuffle(list) {
+    return list.map(function (q) {
+      var w = (chById[q.ch] && chById[q.ch].w) || 1;
+      return { q: q, k: Math.pow(Math.random(), 1 / w) };
+    }).sort(function (a, b) { return b.k - a.k; })
+      .map(function (x) { return x.q; });
+  }
+
   function scopeQs(chapters) {
     var want = {};
     chapters.forEach(function (c) { want[c] = true; });
@@ -165,6 +176,14 @@
 
   // One indented row inside a nested group — shared by the home page's exam card
   // and each chapter's own picker, so the two always look and read alike.
+  // How much of the final a chapter is likely to be worth. Only the ends are
+  // labelled: the middle is where the estimate is least certain anyway.
+  function yieldTag(c) {
+    if (c.band === "heavy") return '<span class="tag heavy">high yield</span>';
+    if (c.band === "light") return '<span class="tag light">low yield</span>';
+    return "";
+  }
+
   function nestRow(href, depth, title, hint, qs, here) {
     var pr = progress(qs);
     return '<a class="nest d' + depth + (here ? " here" : "") + '" href="' + href + '">' +
@@ -280,6 +299,17 @@
       "ones that turned up in only one Quizlet set, or that are reworded " +
       "near-copies of a question already in Core or Core + likely.</p>" +
 
+      "<p><b>High yield / low yield.</b> Chapters are also tagged by how much of " +
+      "the final they are likely to be worth, taken from how often each one " +
+      "shows up on the practice final. Cardiovascular, airway, shock and head " +
+      "and spine carry several times an average chapter; endocrine, toxicology, " +
+      "environmental and the operations chapters carry a fraction of one. " +
+      "<b>Practice 20</b> leans the same way — your own missed questions still " +
+      "come first, then unseen questions weighted toward the heavier chapters. " +
+      "Only the ends are tagged, because the middle of that estimate is the part " +
+      "least worth trusting. Mock quizzes stay an even draw from the pool, so a " +
+      "score still means the same thing it did last week.</p>" +
+
       "<p><b>How the ranking works.</b> Bank questions are ranked by how many " +
       "separate Quizlet sets carry them. A question copied into many sets is far " +
       "likelier to be a genuine item from the publisher's test bank — the bank the " +
@@ -293,7 +323,8 @@
       var pr = progress(scopeQs([c.id]));
       html += '<a class="card" href="#/s/' + c.id + '">' +
         '<div class="top"><span class="title">Ch ' + c.num + " · " + esc(c.title) +
-        '</span><span class="meta">' + c.total + "</span></div>" + bar(pr) + "</a>";
+        "</span>" + yieldTag(c) + '<span class="meta">' + c.total + "</span></div>" +
+        bar(pr) + "</a>";
     });
     html += "<h2>About</h2>" +
       '<div class="card"><details><summary><b>Where these questions come from</b>, ' +
@@ -405,8 +436,8 @@
       var unseen = scope.qs.filter(function (q) { return !recs[q.id] && !inRound[q.id]; });
       // Random within each source so chapters interleave, but chapter-quiz
       // questions still come before bank ones (they're the likelier quiz items).
-      var uq = shuffle(unseen.filter(function (q) { return q.src === "quiz"; }));
-      var ub = shuffle(unseen.filter(function (q) { return q.src === "bank"; }));
+      var uq = wshuffle(unseen.filter(function (q) { return q.src === "quiz"; }));
+      var ub = wshuffle(unseen.filter(function (q) { return q.src === "bank"; }));
       var list = m.concat(uq.concat(ub).slice(0, SET_SIZE - m.length));
       if (list.length < SET_SIZE) {
         var rest = shuffle(scope.qs.filter(function (q) { return !inRound[q.id]; }))

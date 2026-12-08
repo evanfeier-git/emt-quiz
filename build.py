@@ -106,8 +106,16 @@ def main():
                  1 if q["id"] in pub.get("next", set()) else 2
         tcounts[q["t"]] += 1
 
+    # Per-chapter exam weight, from the practice final's own shape (see
+    # emt.exam_weights). `w` drives the weighted draw in a practice round; `band`
+    # is what the chapter row labels. Content-derived, not personal — every
+    # visitor sits the same exam, so this one is worth publishing.
+    exam = emt.exam_weights()["by_ch"]
     chapters = [{"id": c["id"], "num": c["num"], "title": c["title"],
-                 "total": c["total"]} for c in emt.mc_chapters()]
+                 "total": c["total"],
+                 "w": exam.get(c["id"], {}).get("factor", 1.0),
+                 "band": exam.get(c["id"], {}).get("band", "normal")}
+                for c in emt.mc_chapters()]
 
     payload = {"chapters": chapters, "questions": out, "presets": PRESETS,
                "groups": GROUPS}
