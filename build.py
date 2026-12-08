@@ -44,17 +44,24 @@ STEM_PREFIX = {
 }
 
 # The medical-review preset retired 2026-12-05 (quiz is past). The three final
-# presets are nested zoom levels on one pool: `tier` caps which questions are in
-# scope (q.t <= tier); the full preset keeps id "final" so stored mock scores
-# stay attached.
+# scopes are NESTED, not alternatives: each adds to the one above it, and the
+# home page indents them to show that. `tier` caps which questions are in scope
+# (q.t <= tier); no tier means everything. **Ids are frozen** — stored mock
+# scores hang off them — so relabelling is safe but renaming is not.
+ALL_CH = [f"ch{n:02d}" for n in range(1, 42)]
 PRESETS = [
-    {"id": "final-core", "label": "Final · Core", "date": "2026-12-10",
-     "chapters": [f"ch{n:02d}" for n in range(1, 42)], "mock": 100, "tier": 0},
-    {"id": "final-core-next", "label": "Final · Core + Next", "date": "2026-12-10",
-     "chapters": [f"ch{n:02d}" for n in range(1, 42)], "mock": 100, "tier": 1},
-    {"id": "final", "label": "Final · everything", "date": "2026-12-10",
-     "chapters": [f"ch{n:02d}" for n in range(1, 42)], "mock": 100},
+    {"id": "final-core", "label": "Final · Core", "short": "Core",
+     "tier": 0,
+     "date": "2026-12-10", "chapters": ALL_CH, "mock": 100, "group": "final"},
+    {"id": "final-core-next", "label": "Final · Core + likely",
+     "short": "Core + likely", "tier": 1, "date": "2026-12-10", "chapters": ALL_CH, "mock": 100,
+     "group": "final"},
+    {"id": "final", "label": "Final · everything", "short": "Everything",
+     "date": "2026-12-10",
+     "chapters": ALL_CH, "mock": 100, "group": "final"},
 ]
+# One card per exam on the home page; its presets nest inside it.
+GROUPS = [{"id": "final", "label": "Written final", "date": "2026-12-10"}]
 
 
 def main():
@@ -102,7 +109,8 @@ def main():
     chapters = [{"id": c["id"], "num": c["num"], "title": c["title"],
                  "total": c["total"]} for c in emt.mc_chapters()]
 
-    payload = {"chapters": chapters, "questions": out, "presets": PRESETS}
+    payload = {"chapters": chapters, "questions": out, "presets": PRESETS,
+               "groups": GROUPS}
     text = "window.EMTQ = " + json.dumps(payload, ensure_ascii=False,
                                          separators=(",", ":")) + ";\n"
 

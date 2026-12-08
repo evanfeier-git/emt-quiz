@@ -113,24 +113,65 @@
     return DATA.questions.filter(function (q) { return want[q.ch]; });
   }
 
+  // The three nested sizes, in widening order. Used for the chapter pickers and
+  // named the same way as the exam presets so one vocabulary covers the site.
+  var TIERS = [
+    { key: "core", tier: 0, short: "Core", hint: "start here" },
+    { key: "likely", tier: 1, short: "Core + likely", hint: "adds the next band" },
+    { key: null, tier: null, short: "Everything", hint: "adds the long shots" }
+  ];
+  function tierByVal(tier) {
+    var want = tier == null ? null : tier;
+    for (var i = 0; i < TIERS.length; i++) if (TIERS[i].tier === want) return TIERS[i];
+    return null;
+  }
+  function tierByKey(k) {
+    for (var i = 0; i < TIERS.length; i++) if (TIERS[i].key === k) return TIERS[i];
+    return null;
+  }
+  function inTier(qs, tier) {
+    if (tier == null) return qs;
+    return qs.filter(function (q) { return q.t <= tier; });
+  }
+
   function resolveScope(id) {
-    if (chById[id]) {
-      var c = chById[id];
-      return { id: id, label: "Ch " + c.num + " · " + c.title, chapters: [id],
-               qs: scopeQs([id]), mock: 20, isChapter: true };
+    // "ch16" is the whole chapter; "ch16-core" / "ch16-likely" are its nested
+    // sizes. Preset ids also contain a dash ("final-core"), but their base is
+    // not a chapter id, so they fall through to the preset loop below.
+    var dash = id.indexOf("-");
+    var base = dash > 0 ? id.slice(0, dash) : id;
+    if (chById[base]) {
+      var c = chById[base];
+      var def = dash > 0 ? tierByKey(id.slice(dash + 1)) : TIERS[TIERS.length - 1];
+      if (!def || (dash > 0 && def.tier == null)) return null;  // no "ch16-all" route
+      return { id: id, label: "Ch " + c.num + " · " + c.title +
+                 (def.tier == null ? "" : " · " + def.short),
+               chapters: [base], qs: inTier(scopeQs([base]), def.tier),
+               mock: 20, isChapter: true, baseCh: base, tier: def.tier };
     }
     for (var i = 0; i < DATA.presets.length; i++) {
       var p = DATA.presets[i];
       if (p.id === id) {
-        var qs = scopeQs(p.chapters);
-        // Tier presets are nested zoom levels on one pool: 0 = core,
-        // 1 = core + next; no tier field means everything.
-        if (p.tier != null) qs = qs.filter(function (q) { return q.t <= p.tier; });
+        // Nested scopes on one pool: tier 0 = Core, 1 = Core + likely, absent
+        // = everything.
+        var qs = inTier(scopeQs(p.chapters), p.tier == null ? null : p.tier);
         return { id: id, label: p.label, chapters: p.chapters, qs: qs,
+                 tier: p.tier == null ? null : p.tier,
                  mock: p.mock || 20, date: p.date, isChapter: false };
       }
     }
     return null;
+  }
+
+  // One indented row inside a nested group — shared by the home page's exam card
+  // and each chapter's own picker, so the two always look and read alike.
+  function nestRow(href, depth, title, hint, qs, here) {
+    var pr = progress(qs);
+    return '<a class="nest d' + depth + (here ? " here" : "") + '" href="' + href + '">' +
+      '<div class="top"><span class="title">' + esc(title) + "</span>" +
+      '<span class="meta">' + pr.total.toLocaleString() + "</span></div>" +
+      '<div class="sub">' + (hint ? esc(hint) + " · " : "") + pr.seen +
+      " seen · " + pr.right + " right</div>" + bar(pr) + "</a>";
   }
 
   function progress(qs) {
@@ -175,21 +216,42 @@
     currentRun = null;
     document.getElementById("headnote").textContent =
       DATA.questions.length.toLocaleString() + " questions";
-    var upcoming = DATA.presets.filter(function (p) { return !isPast(p.date); })
-      .sort(function (a, b) { return a.date < b.date ? -1 : 1; });
-    var past = DATA.presets.filter(function (p) { return isPast(p.date); });
     var html = "<h2>Study for</h2>";
-    upcoming.concat(past).forEach(function (p) {
-      var sc = resolveScope(p.id);
-      var pr = progress(sc.qs);
-      var tag = isPast(p.date)
-        ? '<span class="tag past">past · ' + fmtDate(p.date) + "</span>"
-        : '<span class="tag date">' + fmtDate(p.date) + "</span>";
-      html += '<a class="card" href="#/s/' + p.id + '">' +
-        '<div class="top"><span class="title">' + esc(p.label) + "</span>" + tag + "</div>" +
-        '<div class="sub">' + pr.total.toLocaleString() + " questions · " +
-        pr.seen + " seen · " + pr.right + " right</div>" + bar(pr) + "</a>";
+    var dateTag = function (iso) {
+      return isPast(iso) ? '<span class="tag past">past · ' + fmtDate(iso) + "</span>"
+                         : '<span class="tag date">' + fmtDate(iso) + "</span>";
+    };
+    // An exam's scopes are nested, so they render INSIDE one card, each step
+    // indented under the one it contains — not as three look-alike siblings.
+    var inGroup = {};
+    (DATA.groups || []).forEach(function (g) {
+      var members = DATA.presets.filter(function (p) { return p.group === g.id; });
+      if (!members.length) return;
+      members.forEach(function (p) { inGroup[p.id] = true; });
+      var widest = resolveScope(members[members.length - 1].id);
+      html += '<div class="card group"><div class="top"><span class="title">' +
+        esc(g.label) + "</span>" + dateTag(g.date) + "</div>" +
+        '<div class="sub">' + widest.qs.length.toLocaleString() + " questions in " +
+        members.length + " nested sizes — each adds to the one above</div>";
+      members.forEach(function (p, i) {
+        var def = tierByVal(p.tier == null ? null : p.tier);
+        html += nestRow("#/s/" + p.id, i + 1, p.short || p.label,
+                        def ? def.hint : null, resolveScope(p.id).qs, false);
+      });
+      html += "</div>";
     });
+    // Anything not in a group (or any payload without groups at all) keeps the
+    // old flat card, so a stale data.js can never render an empty home page.
+    DATA.presets.filter(function (p) { return !inGroup[p.id]; })
+      .sort(function (a, b) { return (isPast(a.date) - isPast(b.date)) || (a.date < b.date ? -1 : 1); })
+      .forEach(function (p) {
+        var pr = progress(resolveScope(p.id).qs);
+        html += '<a class="card" href="#/s/' + p.id + '">' +
+          '<div class="top"><span class="title">' + esc(p.label) + "</span>" +
+          dateTag(p.date) + "</div>" +
+          '<div class="sub">' + pr.total.toLocaleString() + " questions · " +
+          pr.seen + " seen · " + pr.right + " right</div>" + bar(pr) + "</a>";
+      });
     // Counts come from the payload, never hardcoded: a rebuild that re-tiers
     // must not leave the explainer quoting stale numbers.
     var tc = { 0: 0, 1: 0, 2: 0 }, qz = { 0: 0, 1: 0, 2: 0 };
@@ -197,25 +259,26 @@
     var nCore = tc[0], nNext = tc[0] + tc[1], nAll = DATA.questions.length;
     var N = function (x) { return x.toLocaleString(); };
     html += '<div class="card"><details><summary><b>&#9432; What\'s in Core, ' +
-      "Next, and everything?</b></summary>" +
-      "<p>All three drill the same " + N(nAll) + " questions — they just narrow " +
-      "the pool differently. Your right/wrong history follows each question, so " +
-      "switching between them never loses progress.</p>" +
+      "Core + likely, and Everything?</b></summary>" +
+      "<p>They are not three different question banks — they are three sizes of " +
+      "the same one. Core sits inside Core + likely, which sits inside " +
+      "Everything (" + N(nAll) + " questions). Your right/wrong history follows " +
+      "each question, so moving between the sizes never loses progress.</p>" +
 
-      "<p><b>Final &middot; Core &mdash; " + N(nCore) + " questions</b><br>" +
+      "<p><b>Core &mdash; " + N(nCore) + " questions</b><br>" +
       "All " + N(qz[0]) + " questions recorded from the Canvas chapter quizzes, " +
       "plus the " + N(nCore - qz[0]) + " bank questions that turn up across the " +
       "most Quizlet sets. Every question from the practice final on Canvas is " +
       "in here too. Start here.</p>" +
 
-      "<p><b>Final &middot; Core + Next &mdash; " + N(nNext) + "</b><br>" +
-      "Core plus " + N(tc[1]) + " more bank questions: the next band down by " +
-      "copy count. Widen to this once Core feels solid.</p>" +
+      "<p><b>Core + likely &mdash; " + N(nNext) + "</b><br>" +
+      "Everything in Core, plus " + N(tc[1]) + " more bank questions: the next " +
+      "band down by copy count. Widen to this once Core feels solid.</p>" +
 
-      "<p><b>Final &middot; everything &mdash; " + N(nAll) + "</b><br>" +
-      "Adds the remaining " + N(tc[2]) + " bank questions — the ones that turned " +
-      "up in only one Quizlet set, or that are reworded near-copies of a question " +
-      "already in Core or Next.</p>" +
+      "<p><b>Everything &mdash; " + N(nAll) + "</b><br>" +
+      "The two above plus the remaining " + N(tc[2]) + " bank questions — the " +
+      "ones that turned up in only one Quizlet set, or that are reworded " +
+      "near-copies of a question already in Core or Core + likely.</p>" +
 
       "<p><b>How the ranking works.</b> Bank questions are ranked by how many " +
       "separate Quizlet sets carry them. A question copied into many sets is far " +
@@ -225,14 +288,17 @@
       "in Core regardless, because the in-class quizzes reused them word for word.</p>" +
 
       "<p><b>Does it hold up?</b> Checked against the 12/4 medical review quiz: " +
-      "12 of its 20 questions were in Core, 17 were in Core + Next, and only 2 " +
-      "came from the rest. That is one quiz, so treat the tiers as odds, not a " +
+      "12 of its 20 questions were in Core, 17 were in Core + likely, and only 2 " +
+      "came from the rest. That is one quiz, so treat the sizes as odds, not a " +
       "promise.</p>" +
 
       "<p><b>Suggested plan.</b> Drill Core first — Practice 20 serves your misses " +
       "first, then questions you have not seen yet. When Core is solid, switch to " +
-      "Core + Next. Take the 100-question Mock on <i>Final &middot; everything</i>, " +
-      "so the score reflects the real exam's full draw.</p>" +
+      "Core + likely. Take the 100-question Mock on <i>Everything</i>, so the " +
+      "score reflects the real exam's full draw.</p>" +
+      "<p><b>One chapter at a time.</b> Every chapter has the same three sizes " +
+      "inside it — open a chapter and pick Core to drill just its higher-odds " +
+      "questions.</p>" +
       "</details></div>";
     html += "<h2>Chapters</h2>";
     DATA.chapters.forEach(function (c) {
@@ -282,6 +348,22 @@
       '">' + fmtDate(scope.date) + "</span>" : "") + "</div>" +
       '<div class="sub">' + pr.total.toLocaleString() + " questions · " + pr.seen +
       " seen · " + pr.right + " right</div>" + bar(pr) + "</div>";
+
+    // Same three nested sizes inside a single chapter, for drilling just the
+    // higher-odds questions of one topic. The open one is highlighted.
+    if (scope.isChapter) {
+      var chQs = scopeQs([scope.baseCh]);
+      html += '<div class="card group"><div class="sub">All of it, or just the ' +
+        "higher-odds questions — your history is shared either way</div>";
+      TIERS.forEach(function (tv, i) {
+        var qs = inTier(chQs, tv.tier);
+        if (!qs.length) return;
+        html += nestRow("#/s/" + scope.baseCh + (tv.key ? "-" + tv.key : ""), i + 1,
+                        tv.short, tv.hint, qs,
+                        scope.tier == null ? tv.tier == null : scope.tier === tv.tier);
+      });
+      html += "</div>";
+    }
 
     var lastMock = mocks[scope.id];
     html += '<div class="btnrow">' +

@@ -143,6 +143,8 @@ ok(t0 > 1100 && t01 > 1500 && t01 < DATA.questions.length,
    "tiers nest sensibly (" + t0 + " core / " + t01 + " core+next / " + DATA.questions.length + ")");
 ok(DATA.presets.some((p) => p.id === "final-core" && p.tier === 0)
    && DATA.presets.some((p) => p.id === "final-core-next" && p.tier === 1), "tier presets present");
+ok(DATA.presets.every((p) => p.short && p.group), "presets carry a short label and a group");
+ok((DATA.groups || []).some((g) => g.id === "final"), "the final is a group, so its scopes nest");
 ok(!DATA.presets.some((p) => p.id === "medical"), "medical preset retired");
 const banned = /canvas|quizlet|evan|feiereisel|re-keyed|north seattle/i;
 ok(!banned.test(JSON.stringify(DATA)), "no provenance strings in payload");
@@ -152,7 +154,10 @@ ok(!banned.test(JSON.stringify(DATA)), "no provenance strings in payload");
 console.log("home view");
 go("#/");
 ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
-ok(roots.app.innerHTML.includes("Final · Core"), "home shows the Core preset");
+ok(roots.app.innerHTML.includes("Written final"), "home groups the final into one card");
+ok(/class="nest d1[^"]*"[\s\S]*?Core[\s\S]*?class="nest d2[^"]*"[\s\S]*?Core \+ likely[\s\S]*?class="nest d3[^"]*"[\s\S]*?Everything/
+   .test(roots.app.innerHTML), "its three sizes nest, widening as they indent");
+ok(!/Core \+ Next/i.test(roots.app.innerHTML), "the confusing 'Next' label is gone");
 ok(!roots.app.innerHTML.includes("Medical review quiz"), "the medical preset is retired");
 ok(roots.app.innerHTML.includes("What&#x27;s in Core") || roots.app.innerHTML.includes("What's in Core"),
    "home has the tier explainer");
@@ -163,6 +168,10 @@ ok(roots.app.innerHTML.includes(coreN) && roots.app.innerHTML.includes(quizN),
 ok(/Canvas chapter quizzes/.test(roots.app.innerHTML)
    && /Quizlet sets/.test(roots.app.innerHTML), "explainer names the actual sources");
 ok(roots.app.innerHTML.includes("12 of its 20"), "explainer carries the backtest evidence");
+ok(/Core sits inside Core \+ likely/.test(roots.app.innerHTML),
+   "explainer states the nesting in words too");
+ok(/One chapter at a time/.test(roots.app.innerHTML),
+   "explainer points at the per-chapter sizes");
 ok(roots.headnote.textContent.includes("questions"), "headnote shows the pool size");
 ok(roots.app.innerHTML.includes("Where these questions come from"), "home has the About block");
 ok(roots.app.innerHTML.includes("96.4%"), "About states the blind-check match rate");
@@ -175,6 +184,30 @@ console.log("chapter set flow");
 go("#/s/ch16");
 ok(roots.app.innerHTML.includes("Sets of 20"), "chapter view lists sets");
 ok(roots.app.innerHTML.includes("Mock"), "chapter view offers a mock");
+ok(/class="nest d1[^"]*"[\s\S]*?Core/.test(roots.app.innerHTML),
+   "a chapter offers the same three nested sizes");
+ok(/class="nest d3 here"/.test(roots.app.innerHTML),
+   "the whole chapter is the highlighted size by default");
+
+const ch16 = DATA.questions.filter((q) => q.ch === "ch16");
+const ch16core = ch16.filter((q) => q.t === 0);
+go("#/s/ch16-core");
+ok(roots.app.innerHTML.includes("Ch 16") && roots.app.innerHTML.includes("Core"),
+   "a chapter's Core scope resolves");
+ok(roots.app.innerHTML.includes(ch16core.length + " questions"),
+   "and counts only its tier-0 questions (" + ch16core.length + " of " + ch16.length + ")");
+ok(/class="nest d1 here"/.test(roots.app.innerHTML), "Core is highlighted while open");
+go("#/s/ch16-core/set/1");
+const coreStems = new Set(ch16core.map((q) => q.stem));
+let seenAll = true, cn = 0;
+while (opts().length) {
+  if (!coreStems.has(stemOf())) seenAll = false;
+  clickOpt(true); next(); cn++; if (cn > 25) break;
+}
+ok(seenAll && cn > 0, "a chapter-Core set serves only Core questions (" + cn + ")");
+go("#/s/ch16-nope");
+ok(roots.app.innerHTML.includes("Chapters"), "an unknown tier suffix falls back home");
+go("#/s/ch16");
 
 go("#/s/ch16/set/1");
 ok(opts().length === 4, "set runner shows 4 options");

@@ -89,3 +89,20 @@ button:disabled { opacity: .45; cursor: default; }
 .expnote { color: var(--mut); font-size: 11.5px; margin-top: 6px; }
 .miss .m.exp { color: var(--ink); background: var(--amber-soft); border-radius: 8px;
                padding: 6px 9px; margin-top: 6px; }
+
+/* Nested study scopes. Core, Core + likely and Everything are not three
+   alternatives — each contains the one above it — so each step down is indented
+   one level rather than drawn as a sibling card. The containment is then visible
+   instead of being something the explainer has to talk you into. */
+.card.group { padding-bottom: 8px; }
+.nest { display: block; text-decoration: none; color: var(--ink);
+        border-left: 2px solid var(--line); margin-top: 8px;
+        padding: 7px 0 7px 11px; }
+.nest.d2 { margin-left: 14px; }
+.nest.d3 { margin-left: 28px; }
+.nest:active { background: var(--bg); }
+.nest.here { border-left-color: var(--blue); background: var(--blue-soft); border-radius: 0 8px 8px 0; }
+.nest .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.nest .title { font-weight: 600; font-size: 14px; }
+.nest .meta { color: var(--mut); font-size: 12.5px; white-space: nowrap; }
+.nest .sub { color: var(--mut); font-size: 12.5px; margin-top: 1px; }
