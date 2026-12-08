@@ -167,11 +167,8 @@ ok(roots.app.innerHTML.includes(coreN) && roots.app.innerHTML.includes(quizN),
    "explainer quotes live counts, not hardcoded ones (" + coreN + " / " + quizN + ")");
 ok(/Canvas chapter quizzes/.test(roots.app.innerHTML)
    && /Quizlet sets/.test(roots.app.innerHTML), "explainer names the actual sources");
-ok(roots.app.innerHTML.includes("12 of its 20"), "explainer carries the backtest evidence");
 ok(/Core sits inside Core \+ likely/.test(roots.app.innerHTML),
    "explainer states the nesting in words too");
-ok(/One chapter at a time/.test(roots.app.innerHTML),
-   "explainer points at the per-chapter sizes");
 ok(roots.headnote.textContent.includes("questions"), "headnote shows the pool size");
 ok(roots.app.innerHTML.includes("Where these questions come from"), "home has the About block");
 ok(roots.app.innerHTML.includes("96.4%"), "About states the blind-check match rate");

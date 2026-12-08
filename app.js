@@ -287,18 +287,6 @@
       "own wording or a question from a different course. Canvas questions all go " +
       "in Core regardless, because the in-class quizzes reused them word for word.</p>" +
 
-      "<p><b>Does it hold up?</b> Checked against the 12/4 medical review quiz: " +
-      "12 of its 20 questions were in Core, 17 were in Core + likely, and only 2 " +
-      "came from the rest. That is one quiz, so treat the sizes as odds, not a " +
-      "promise.</p>" +
-
-      "<p><b>Suggested plan.</b> Drill Core first — Practice 20 serves your misses " +
-      "first, then questions you have not seen yet. When Core is solid, switch to " +
-      "Core + likely. Take the 100-question Mock on <i>Everything</i>, so the " +
-      "score reflects the real exam's full draw.</p>" +
-      "<p><b>One chapter at a time.</b> Every chapter has the same three sizes " +
-      "inside it — open a chapter and pick Core to drill just its higher-odds " +
-      "questions.</p>" +
       "</details></div>";
     html += "<h2>Chapters</h2>";
     DATA.chapters.forEach(function (c) {
