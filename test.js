@@ -154,11 +154,20 @@ go("#/");
 ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
 ok(roots.app.innerHTML.includes("Final · Core"), "home shows the Core preset");
 ok(!roots.app.innerHTML.includes("Medical review quiz"), "the medical preset is retired");
-ok(roots.app.innerHTML.includes("how were they chosen"), "home has the tier explainer");
+ok(roots.app.innerHTML.includes("What&#x27;s in Core") || roots.app.innerHTML.includes("What's in Core"),
+   "home has the tier explainer");
+const coreN = DATA.questions.filter((q) => q.t === 0).length.toLocaleString();
+const quizN = DATA.questions.filter((q) => q.src === "quiz").length.toLocaleString();
+ok(roots.app.innerHTML.includes(coreN) && roots.app.innerHTML.includes(quizN),
+   "explainer quotes live counts, not hardcoded ones (" + coreN + " / " + quizN + ")");
+ok(/Canvas chapter quizzes/.test(roots.app.innerHTML)
+   && /Quizlet sets/.test(roots.app.innerHTML), "explainer names the actual sources");
+ok(roots.app.innerHTML.includes("12 of its 20"), "explainer carries the backtest evidence");
 ok(roots.headnote.textContent.includes("questions"), "headnote shows the pool size");
 ok(roots.app.innerHTML.includes("Where these questions come from"), "home has the About block");
 ok(roots.app.innerHTML.includes("96.4%"), "About states the blind-check match rate");
-ok(!/canvas|quizlet|north seattle/i.test(roots.app.innerHTML), "About stays provenance-clean");
+ok(!/\bnsc\b|north seattle|seattle colleges|feiereisel/i.test(roots.app.innerHTML),
+   "no school or personal identifiers in the rendered page (tool names are deliberate)");
 
 // ---- chapter sets ----------------------------------------------------------
 

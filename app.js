@@ -190,32 +190,49 @@
         '<div class="sub">' + pr.total.toLocaleString() + " questions · " +
         pr.seen + " seen · " + pr.right + " right</div>" + bar(pr) + "</a>";
     });
-    var tc = { 0: 0, 1: 0, 2: 0 };
-    DATA.questions.forEach(function (q) { tc[q.t] = (tc[q.t] || 0) + 1; });
+    // Counts come from the payload, never hardcoded: a rebuild that re-tiers
+    // must not leave the explainer quoting stale numbers.
+    var tc = { 0: 0, 1: 0, 2: 0 }, qz = { 0: 0, 1: 0, 2: 0 };
+    DATA.questions.forEach(function (q) { tc[q.t]++; if (q.src === "quiz") qz[q.t]++; });
     var nCore = tc[0], nNext = tc[0] + tc[1], nAll = DATA.questions.length;
-    html += '<div class="card"><details><summary><b>&#9432; Core and Next — ' +
-      "what's the difference, and how were they chosen?</b></summary>" +
-      "<p>One pool of " + nAll.toLocaleString() + " questions, three zoom levels. " +
-      "A question's progress is the same everywhere, so switching between them " +
-      "loses nothing.</p>" +
-      "<p><b>Final · Core (" + nCore.toLocaleString() + ")</b> — every recorded " +
-      "chapter-quiz question, everything on the practice final, and each " +
-      "chapter's most-copied bank questions. Work this first.</p>" +
-      "<p><b>Final · Core + Next (" + nNext.toLocaleString() + ")</b> — all of " +
-      "Core plus the next band of bank questions by copy count (" +
-      (nNext - nCore).toLocaleString() + " more).</p>" +
-      "<p><b>Final · everything (" + nAll.toLocaleString() + ")</b> — adds the " +
-      "lowest-yield rest: questions found in only a single shared study set, and " +
-      "near-rewordings of questions already in a higher tier.</p>" +
-      "<p><b>How the cut was made:</b> the more independently shared study sets " +
-      "carry a question, the likelier it is a real bank item the final can draw " +
-      "from. Checked against the 12/4 in-class quiz: 12 of its 20 questions sat " +
-      "in Core, 17 in Core + Next, and only 2 in the rest. One quiz is thin " +
-      "evidence, so treat the tiers as odds, not a guarantee.</p>" +
-      "<p><b>Suggested use:</b> drill Core first — Practice 20 serves your " +
-      "misses first, then unseen questions. When Core is solid, widen to " +
-      "Core + Next. Take the 100-question Mock on <i>Final · everything</i>, so " +
-      "your score reflects the real exam's full draw.</p>" +
+    var N = function (x) { return x.toLocaleString(); };
+    html += '<div class="card"><details><summary><b>&#9432; What\'s in Core, ' +
+      "Next, and everything?</b></summary>" +
+      "<p>All three drill the same " + N(nAll) + " questions — they just narrow " +
+      "the pool differently. Your right/wrong history follows each question, so " +
+      "switching between them never loses progress.</p>" +
+
+      "<p><b>Final &middot; Core &mdash; " + N(nCore) + " questions</b><br>" +
+      "All " + N(qz[0]) + " questions recorded from the Canvas chapter quizzes, " +
+      "plus the " + N(nCore - qz[0]) + " bank questions that turn up across the " +
+      "most Quizlet sets. Every question from the practice final on Canvas is " +
+      "in here too. Start here.</p>" +
+
+      "<p><b>Final &middot; Core + Next &mdash; " + N(nNext) + "</b><br>" +
+      "Core plus " + N(tc[1]) + " more bank questions: the next band down by " +
+      "copy count. Widen to this once Core feels solid.</p>" +
+
+      "<p><b>Final &middot; everything &mdash; " + N(nAll) + "</b><br>" +
+      "Adds the remaining " + N(tc[2]) + " bank questions — the ones that turned " +
+      "up in only one Quizlet set, or that are reworded near-copies of a question " +
+      "already in Core or Next.</p>" +
+
+      "<p><b>How the ranking works.</b> Bank questions are ranked by how many " +
+      "separate Quizlet sets carry them. A question copied into many sets is far " +
+      "likelier to be a genuine item from the publisher's test bank — the bank the " +
+      "written final is built from — while a one-off is more likely to be someone's " +
+      "own wording or a question from a different course. Canvas questions all go " +
+      "in Core regardless, because the in-class quizzes reused them word for word.</p>" +
+
+      "<p><b>Does it hold up?</b> Checked against the 12/4 medical review quiz: " +
+      "12 of its 20 questions were in Core, 17 were in Core + Next, and only 2 " +
+      "came from the rest. That is one quiz, so treat the tiers as odds, not a " +
+      "promise.</p>" +
+
+      "<p><b>Suggested plan.</b> Drill Core first — Practice 20 serves your misses " +
+      "first, then questions you have not seen yet. When Core is solid, switch to " +
+      "Core + Next. Take the 100-question Mock on <i>Final &middot; everything</i>, " +
+      "so the score reflects the real exam's full draw.</p>" +
       "</details></div>";
     html += "<h2>Chapters</h2>";
     DATA.chapters.forEach(function (c) {
@@ -229,15 +246,15 @@
       "and why drilling them is worth your time</summary>" +
       "<p>Two sources, merged, with duplicates removed so a mock never asks the same " +
       "thing twice:</p>" +
-      '<p><span class="tag quiz">chapter quiz</span> questions were recorded from the ' +
-      "course's own chapter quizzes, with the answers that scored correct. Early " +
+      '<p><span class="tag quiz">Canvas quiz</span> questions were recorded from the ' +
+      "course's own Canvas chapter quizzes, with the answers that scored correct. Early " +
       "in-class quizzes drew about half their questions word for word from this " +
       "pool; the 12/4 medical review mostly used freshly worded bank questions " +
       "instead, so drill both sides.</p>" +
       "<p>The rest reconstruct the publisher's test bank for the AAOS <i>Emergency " +
       "Care</i> 12e textbook, the same bank the chapter quizzes draw on and the one " +
       "the written final is built from. There is no official bank file here: these " +
-      "were gathered from publicly shared study sets, filtered to the ones that look " +
+      "were gathered from publicly shared Quizlet sets, filtered to the ones that look " +
       "like genuine bank exports, with answer keys set by majority agreement across " +
       "sets.</p>" +
       "<p>Two checks back them. First, every bank question was re-answered blind, " +
@@ -378,7 +395,7 @@
     var q = run.list[run.i];
     loadExp(q.ch);
     var order = run.orders[run.i];
-    var tag = (!run.blind && q.src === "quiz") ? ' <span class="tag quiz">chapter quiz</span>' : "";
+    var tag = (!run.blind && q.src === "quiz") ? ' <span class="tag quiz">Canvas quiz</span>' : "";
     if (run.extra[run.i]) tag += ' <span class="tag past">again</span>';
     var html = '<div class="crumb"><a href="#/s/' + run.scope.id + '">&larr; ' +
       esc(run.scope.label) + '</a> · <a href="#" id="restart">start over</a></div>' +
