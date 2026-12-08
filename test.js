@@ -162,7 +162,12 @@ go("#/");
 ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
 ok(roots.app.innerHTML.includes("Written final"), "home groups the final into one card");
 ok(roots.app.innerHTML.includes("high yield"), "chapter rows carry the yield tag");
-ok(/High yield \/ low yield/.test(roots.app.innerHTML), "explainer covers the tags");
+ok(/What do .*high yield.* and .*low yield.* mean/s.test(roots.app.innerHTML),
+   "the yield tags are explained where they appear, under the Chapters heading");
+ok(roots.app.innerHTML.indexOf("What do") > roots.app.innerHTML.indexOf("<h2>Chapters</h2>"),
+   "and that block sits with the chapter list, not inside the tier explainer");
+ok(/patient assessment|airway management/i.test(roots.app.innerHTML),
+   "it names the high-yield chapters from the payload, not a hardcoded list");
 ok(/class="nest d1[^"]*"[\s\S]*?Core[\s\S]*?class="nest d2[^"]*"[\s\S]*?Core \+ likely[\s\S]*?class="nest d3[^"]*"[\s\S]*?Everything/
    .test(roots.app.innerHTML), "its three sizes nest, widening as they indent");
 ok(!/Core \+ Next/i.test(roots.app.innerHTML), "the confusing 'Next' label is gone");

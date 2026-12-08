@@ -299,17 +299,6 @@
       "ones that turned up in only one Quizlet set, or that are reworded " +
       "near-copies of a question already in Core or Core + likely.</p>" +
 
-      "<p><b>High yield / low yield.</b> Chapters are also tagged by how much of " +
-      "the final they are likely to be worth, taken from how often each one " +
-      "shows up on the practice final. Cardiovascular, airway, shock and head " +
-      "and spine carry several times an average chapter; endocrine, toxicology, " +
-      "environmental and the operations chapters carry a fraction of one. " +
-      "<b>Practice 20</b> leans the same way — your own missed questions still " +
-      "come first, then unseen questions weighted toward the heavier chapters. " +
-      "Only the ends are tagged, because the middle of that estimate is the part " +
-      "least worth trusting. Mock quizzes stay an even draw from the pool, so a " +
-      "score still means the same thing it did last week.</p>" +
-
       "<p><b>How the ranking works.</b> Bank questions are ranked by how many " +
       "separate Quizlet sets carry them. A question copied into many sets is far " +
       "likelier to be a genuine item from the publisher's test bank — the bank the " +
@@ -318,7 +307,23 @@
       "in Core regardless, because the in-class quizzes reused them word for word.</p>" +
 
       "</details></div>";
-    html += "<h2>Chapters</h2>";
+    var heavies = DATA.chapters.filter(function (c) { return c.band === "heavy"; })
+      .map(function (c) { return c.title.toLowerCase(); });
+    html += "<h2>Chapters</h2>" +
+      '<div class="card"><details><summary><b>&#9432; What do ' +
+      '<span class="tag heavy">high yield</span> and ' +
+      '<span class="tag light">low yield</span> mean?</b></summary>' +
+      "<p>How much of the final a chapter is likely to be worth, going by how " +
+      "often it turns up on the practice final. The " + heavies.length +
+      " marked high yield — " + esc(heavies.join(", ")) + " — carry several " +
+      "times what an average chapter does. The ones marked low yield carry a " +
+      "fraction of one. Everything in between is left untagged, because that is " +
+      "where the estimate is least worth trusting.</p>" +
+      "<p><b>Practice 20</b> leans the same way: your own missed questions come " +
+      "first, then unseen questions weighted toward the heavier chapters — a " +
+      "tilt, not a filter, so nothing drops out of rotation. Mock quizzes stay " +
+      "an even draw, so a score still means what it meant last week.</p>" +
+      "</details></div>";
     DATA.chapters.forEach(function (c) {
       var pr = progress(scopeQs([c.id]));
       html += '<a class="card" href="#/s/' + c.id + '">' +
