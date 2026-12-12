@@ -181,6 +181,7 @@
           qs = inTier(scopeQs(p.chapters), p.tier == null ? null : p.tier);
         }
         return { id: id, label: p.label, chapters: p.chapters, qs: qs,
+                 isList: !!p.ids,
                  tier: p.tier == null ? null : p.tier,
                  mock: p.mock || 20, date: p.date, isChapter: false };
       }
@@ -406,11 +407,16 @@
 
     var lastMock = mocks[scope.id];
     html += '<div class="btnrow">' +
-      (scope.isChapter ? "" :
-        '<a class="btn" href="#/s/' + scope.id + '/round"><b>Practice 20</b> · feedback as you go</a>') +
-      '<a class="btn" href="#/s/' + scope.id + '/mock">Mock quiz · ' + scope.mock +
-      ", scored at the end" +
-      (lastMock ? " · last " + lastMock.score + "/" + lastMock.total : "") + "</a>" +
+      // A short fixed list is a practice quiz: every question once, with
+      // feedback as you go, and no blind mock.
+      (scope.isList ?
+        '<a class="btn" href="#/s/' + scope.id + '/all"><b>Practice all ' +
+        scope.qs.length + "</b> · feedback as you go</a>" :
+        (scope.isChapter ? "" :
+          '<a class="btn" href="#/s/' + scope.id + '/round"><b>Practice 20</b> · feedback as you go</a>') +
+        '<a class="btn" href="#/s/' + scope.id + '/mock">Mock quiz · ' + scope.mock +
+        ", scored at the end" +
+        (lastMock ? " · last " + lastMock.score + "/" + lastMock.total : "") + "</a>") +
       (nm ? '<a class="btn" href="#/s/' + scope.id + '/misses">Review ' + nm + " missed</a>" : "") +
       "</div>";
 
@@ -426,7 +432,7 @@
           (done ? " ✓" : "") + '</span><span class="meta">' + sp.right + "/" + sp.total +
           " right</span></div>" + bar(sp) + "</a>";
       }
-    } else {
+    } else if (!scope.isList) {
       html += "<h2>Its chapters</h2>";
       scope.chapters.forEach(function (cid) {
         var c = chById[cid];
@@ -449,6 +455,11 @@
       return scope.qs.slice(i * SET_SIZE, (i + 1) * SET_SIZE);
     }
     if (kind === "misses") return shuffle(misses(scope.qs));
+    if (kind === "all") {
+      // The whole list once: earlier misses first, then everything else.
+      var ms = shuffle(misses(scope.qs));
+      return ms.concat(shuffle(scope.qs.filter(function (q) { return ms.indexOf(q) < 0; })));
+    }
     if (kind === "round") {
       var m = shuffle(misses(scope.qs)).slice(0, 5);
       var inRound = {};

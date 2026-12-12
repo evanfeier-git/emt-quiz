@@ -171,7 +171,14 @@ ok(roots.app.innerHTML.includes("Written final"), "home groups the final into on
 ok(roots.app.innerHTML.includes("Final review 54") && roots.app.innerHTML.includes("#/s/review-54"),
    "home shows the review quiz as its own card");
 go("#/s/review-54");
-ok(roots.app.innerHTML.includes("Mock quiz · 54"), "its scope page offers a 54-question mock");
+ok(roots.app.innerHTML.includes("Practice all 54") && roots.app.innerHTML.includes("#/s/review-54/all"),
+   "its scope page offers one practice run through all 54");
+ok(!roots.app.innerHTML.includes("Mock quiz") && !roots.app.innerHTML.includes("Its chapters"),
+   "and no blind mock or chapter list");
+go("#/s/review-54/all");
+ok(/1\s*\/\s*54|of 54|54/.test(roots.app.innerHTML) && !roots.app.innerHTML.includes("Nothing here yet"),
+   "the practice run starts with all 54 queued");
+delete store["emtq-run-v1"];
 go("#/");
 ok(roots.app.innerHTML.includes("high yield"), "chapter rows carry the yield tag");
 ok(/What do .*high yield.* and .*low yield.* mean/s.test(roots.app.innerHTML),
