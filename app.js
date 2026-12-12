@@ -171,7 +171,15 @@
       if (p.id === id) {
         // Nested scopes on one pool: tier 0 = Core, 1 = Core + likely, absent
         // = everything.
-        var qs = inTier(scopeQs(p.chapters), p.tier == null ? null : p.tier);
+        var qs;
+        if (p.ids) {
+          // An explicit list of questions rather than a chapter/tier scope.
+          var pick = {};
+          p.ids.forEach(function (x) { pick[x] = true; });
+          qs = DATA.questions.filter(function (q) { return pick[q.id]; });
+        } else {
+          qs = inTier(scopeQs(p.chapters), p.tier == null ? null : p.tier);
+        }
         return { id: id, label: p.label, chapters: p.chapters, qs: qs,
                  tier: p.tier == null ? null : p.tier,
                  mock: p.mock || 20, date: p.date, isChapter: false };
@@ -274,7 +282,8 @@
         html += '<a class="card" href="#/s/' + p.id + '">' +
           '<div class="top"><span class="title">' + esc(p.label) + "</span>" +
           dateTag(p.date) + "</div>" +
-          '<div class="sub">' + pr.total.toLocaleString() + " questions · " +
+          '<div class="sub">' + (p.note ? esc(p.note) + " · " : "") +
+          pr.total.toLocaleString() + " questions · " +
           pr.seen + " seen · " + pr.right + " right</div>" + bar(pr) + "</a>";
       });
     // Counts come from the payload, never hardcoded: a rebuild that re-tiers

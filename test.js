@@ -153,7 +153,10 @@ ok(t0 > 1100 && t01 > 1500 && t01 < DATA.questions.length,
    "tiers nest sensibly (" + t0 + " core / " + t01 + " core+next / " + DATA.questions.length + ")");
 ok(DATA.presets.some((p) => p.id === "final-core" && p.tier === 0)
    && DATA.presets.some((p) => p.id === "final-core-next" && p.tier === 1), "tier presets present");
-ok(DATA.presets.every((p) => p.short && p.group), "presets carry a short label and a group");
+ok(DATA.presets.every((p) => p.short && (p.group || p.ids)), "presets carry a short label and a group (id-list presets stand alone)");
+const seenP = DATA.presets.find((p) => p.id === "review-54");
+ok(seenP && seenP.ids.length === 54 && seenP.mock === 54, "the review preset lists 54 questions");
+ok(seenP.ids.every((i) => DATA.questions.some((q) => q.id === i)), "and every one of them is in the payload");
 ok((DATA.groups || []).some((g) => g.id === "final"), "the final is a group, so its scopes nest");
 ok(!DATA.presets.some((p) => p.id === "medical"), "medical preset retired");
 const banned = /canvas|quizlet|evan|feiereisel|re-keyed|north seattle/i;
@@ -165,6 +168,11 @@ console.log("home view");
 go("#/");
 ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
 ok(roots.app.innerHTML.includes("Written final"), "home groups the final into one card");
+ok(roots.app.innerHTML.includes("Final review 54") && roots.app.innerHTML.includes("#/s/review-54"),
+   "home shows the review quiz as its own card");
+go("#/s/review-54");
+ok(roots.app.innerHTML.includes("Mock quiz · 54"), "its scope page offers a 54-question mock");
+go("#/");
 ok(roots.app.innerHTML.includes("high yield"), "chapter rows carry the yield tag");
 ok(/What do .*high yield.* and .*low yield.* mean/s.test(roots.app.innerHTML),
    "the yield tags are explained where they appear, under the Chapters heading");

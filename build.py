@@ -60,6 +60,33 @@ PRESETS = [
      "date": "2026-12-10",
      "chapters": ALL_CH, "mock": 100, "group": "final"},
 ]
+# A short mixed review set across all chapters. An explicit id list, not a
+# chapter/tier scope, and ungrouped so it renders as its own flat card. The
+# build fails if any id is gone.
+REVIEW_54 = [
+    "ch01:Q8", "ch01:Q16", "ch01:Q18", "ch05:Q2", "ch05:Q7", "ch05:Q11",
+    "ch05:Q17", "ch07:Q18", "ch09:Q6", "ch10:Q1", "ch10:Q7", "ch11:Q11",
+    "ch13:Q16", "ch16:Q7", "ch18:Q17", "ch19:Q2", "ch20:Q19", "ch21:Q3",
+    "ch22:Q16", "ch24:Q9", "ch27:Q15", "ch30:Q4", "ch30:Q12", "ch30:Q16",
+    "ch31:Q8", "ch31:Q14", "ch32:Q20", "ch33:Q9", "ch33:Q15", "ch37:Q13",
+    "ch40:Q14", "ch41:Q2",
+    "bank:trauma-ch25-33:Q14", "bank:trauma-ch25-33:Q63",
+    "bank:trauma-ch25-33:Q91", "bank:trauma-ch25-33:Q161",
+    "bank:trauma-ch25-33:Q206", "bank:trauma-ch25-33:Q331",
+    "bank:special-ch34-37:Q105", "bank:special-ch34-37:Q250",
+    "bank:medical-ch16-24:Q25", "bank:medical-ch16-24:Q160",
+    "bank:medical-ch16-24:Q210", "bank:medical-ch16-24:Q366",
+    "bank:ops-ch38-41:Q102", "bank:ops-ch38-41:Q139", "bank:ops-ch38-41:Q142",
+    "bank:prep-ch01-15:Q155", "bank:prep-ch01-15:Q160",
+    "bank:prep-ch01-15:Q197", "bank:prep-ch01-15:Q520",
+    "bank:final-extra-ch01-33:Q70", "bank:final-extra-ch01-33:Q77",
+    "bank:final-extra-ch01-33:Q212",
+]
+PRESETS.append(
+    {"id": "review-54", "label": "Final review 54", "short": "Final review 54",
+     "note": "A short mixed set across all chapters",
+     "date": "2026-12-10", "chapters": ALL_CH, "mock": len(REVIEW_54),
+     "ids": REVIEW_54})
 # One card per exam on the home page; its presets nest inside it.
 GROUPS = [{"id": "final", "label": "Written final", "date": "2026-12-10"}]
 
@@ -116,6 +143,11 @@ def main():
                  "w": exam.get(c["id"], {}).get("factor", 1.0),
                  "band": exam.get(c["id"], {}).get("band", "normal")}
                 for c in emt.mc_chapters()]
+
+    have = {q["id"] for q in out}
+    gone = [i for p in PRESETS for i in p.get("ids", []) if i not in have]
+    if gone:
+        sys.exit(f"preset id list names questions that are not in the payload: {gone}")
 
     payload = {"chapters": chapters, "questions": out, "presets": PRESETS,
                "groups": GROUPS}
