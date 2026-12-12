@@ -76,7 +76,7 @@ REVIEW_SET = [
     "bank:special-ch34-37:Q105", "bank:special-ch34-37:Q250",
     "bank:medical-ch16-24:Q25", "bank:medical-ch16-24:Q160",
     "bank:medical-ch16-24:Q210", "bank:medical-ch16-24:Q263",
-    "bank:medical-ch16-24:Q366", "bank:ops-ch38-41:Q52",
+    "bank:medical-ch16-24:Q366", "bank:ops-ch38-41:Q52", "bank:ops-ch38-41:Q78",
     "bank:ops-ch38-41:Q102", "bank:ops-ch38-41:Q139", "bank:ops-ch38-41:Q142",
     "bank:prep-ch01-15:Q155", "bank:prep-ch01-15:Q160",
     "bank:prep-ch01-15:Q197", "bank:prep-ch01-15:Q520",
