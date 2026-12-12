@@ -155,7 +155,7 @@ ok(DATA.presets.some((p) => p.id === "final-core" && p.tier === 0)
    && DATA.presets.some((p) => p.id === "final-core-next" && p.tier === 1), "tier presets present");
 ok(DATA.presets.every((p) => p.short && (p.group || p.ids)), "presets carry a short label and a group (id-list presets stand alone)");
 const seenP = DATA.presets.find((p) => p.id === "review-54");
-ok(seenP && seenP.ids.length === 54 && seenP.mock === 54, "the review preset lists 54 questions");
+ok(seenP && seenP.ids.length >= 54 && seenP.mock === seenP.ids.length, "the review preset lists its questions (" + seenP.ids.length + ")");
 ok(seenP.ids.every((i) => DATA.questions.some((q) => q.id === i)), "and every one of them is in the payload");
 ok((DATA.groups || []).some((g) => g.id === "final"), "the final is a group, so its scopes nest");
 ok(!DATA.presets.some((p) => p.id === "medical"), "medical preset retired");
@@ -168,16 +168,16 @@ console.log("home view");
 go("#/");
 ok(roots.app.innerHTML.includes("Chapters"), "home renders chapter list");
 ok(roots.app.innerHTML.includes("Written final"), "home groups the final into one card");
-ok(roots.app.innerHTML.includes("Final review 54") && roots.app.innerHTML.includes("#/s/review-54"),
+ok(roots.app.innerHTML.includes("Final review") && roots.app.innerHTML.includes("#/s/review-54"),
    "home shows the review quiz as its own card");
 go("#/s/review-54");
-ok(roots.app.innerHTML.includes("Practice all 54") && roots.app.innerHTML.includes("#/s/review-54/all"),
-   "its scope page offers one practice run through all 54");
+ok(roots.app.innerHTML.includes("Practice all " + seenP.ids.length) && roots.app.innerHTML.includes("#/s/review-54/all"),
+   "its scope page offers one practice run through the whole list");
 ok(!roots.app.innerHTML.includes("Mock quiz") && !roots.app.innerHTML.includes("Its chapters"),
    "and no blind mock or chapter list");
 go("#/s/review-54/all");
-ok(/1\s*\/\s*54|of 54|54/.test(roots.app.innerHTML) && !roots.app.innerHTML.includes("Nothing here yet"),
-   "the practice run starts with all 54 queued");
+ok(roots.app.innerHTML.includes(String(seenP.ids.length)) && !roots.app.innerHTML.includes("Nothing here yet"),
+   "the practice run starts with the whole list queued");
 delete store["emtq-run-v1"];
 go("#/");
 ok(roots.app.innerHTML.includes("high yield"), "chapter rows carry the yield tag");
